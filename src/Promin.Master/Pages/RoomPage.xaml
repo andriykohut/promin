@@ -80,11 +80,16 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- 1. Header: "This room", the count pills 12 px after it and 8 px apart, and Set up devices at the right. -->
+        <!--
+            1. Header: "This room", the count pills 12 px after it and 8 px apart, then at the right the quality picker
+            and Set up devices. The picker sits here rather than in the action bar, where its width left no room for
+            the status in Ukrainian.
+        -->
         <Grid Padding="24,6,24,4" ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock
@@ -100,8 +105,57 @@
                     <StackLayout Orientation="Horizontal" Spacing="8" />
                 </ItemsRepeater.Layout>
             </ItemsRepeater>
-            <HyperlinkButton
+
+            <!-- The quality picker off air; the same words as plain text on air. -->
+            <StackPanel
                 Grid.Column="2"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="8"
+                Visibility="{x:Bind Not(ViewModel.IsEmptyRoom), Mode=OneWay}">
+                <TextBlock
+                    VerticalAlignment="Center"
+                    Style="{StaticResource SecondaryTextStyle}"
+                    Text="{x:Bind core:Strings.Quality}"
+                    Visibility="{x:Bind Not(ViewModel.IsOnAir), Mode=OneWay}" />
+                <DropDownButton
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="{x:Bind ViewModel.QualityPickerName, Mode=OneWay}"
+                    Content="{x:Bind ViewModel.QualityButtonText, Mode=OneWay}"
+                    Visibility="{x:Bind Not(ViewModel.IsOnAir), Mode=OneWay}">
+                    <DropDownButton.Flyout>
+                        <Flyout Opening="Picker_Opening" Placement="Bottom">
+                            <StackPanel Width="260" Spacing="12">
+                                <RadioButtons
+                                    x:Name="QualityRadios"
+                                    Header="{x:Bind core:Strings.Quality}"
+                                    IsEnabled="{x:Bind ViewModel.CanChooseQuality, Mode=OneWay}"
+                                    ItemTemplate="{StaticResource PresetTemplate}"
+                                    ItemsSource="{x:Bind ViewModel.Presets}"
+                                    SelectionChanged="QualityRadios_SelectionChanged" />
+                                <RadioButtons
+                                    x:Name="SharpnessRadios"
+                                    Header="{x:Bind core:Strings.Sharpness}"
+                                    ItemTemplate="{StaticResource SharpnessTemplate}"
+                                    ItemsSource="{x:Bind ViewModel.SharpnessChoices, Mode=OneWay}"
+                                    SelectionChanged="SharpnessRadios_SelectionChanged" />
+                                <TextBlock
+                                    Style="{StaticResource SecondaryTextStyle}"
+                                    Text="{x:Bind ViewModel.NetworkLoadText, Mode=OneWay}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Flyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+                <TextBlock
+                    VerticalAlignment="Center"
+                    Style="{StaticResource SecondaryTextStyle}"
+                    Text="{x:Bind ViewModel.QualityButtonText, Mode=OneWay}"
+                    Visibility="{x:Bind ViewModel.IsOnAir, Mode=OneWay}" />
+            </StackPanel>
+
+            <HyperlinkButton
+                Grid.Column="3"
                 VerticalAlignment="Center"
                 Click="SetUpDevices_Click">
                 <StackPanel Orientation="Horizontal" Spacing="7">
@@ -224,7 +278,7 @@
                 Value="{x:Bind Sending.Progress, Mode=OneWay}" />
         </InfoBar>
 
-        <!-- 5. Action bar: the status, the quality picker, the buttons. -->
+        <!-- 5. Action bar: the status, then the buttons. -->
         <Grid
             Grid.Row="4"
             Padding="24,12"
@@ -234,7 +288,6 @@
             ColumnSpacing="16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -289,57 +342,9 @@
                     Visibility="{x:Bind NotEmpty(ViewModel.BarLine2), Mode=OneWay}" />
             </StackPanel>
 
-            <!-- The quality picker off air; the same words as plain text on air. -->
-            <StackPanel
-                Grid.Column="1"
-                VerticalAlignment="Center"
-                Orientation="Horizontal"
-                Spacing="8"
-                Visibility="{x:Bind Not(ViewModel.IsEmptyRoom), Mode=OneWay}">
-                <TextBlock
-                    VerticalAlignment="Center"
-                    Style="{StaticResource SecondaryTextStyle}"
-                    Text="{x:Bind core:Strings.Quality}"
-                    Visibility="{x:Bind Not(ViewModel.IsOnAir), Mode=OneWay}" />
-                <DropDownButton
-                    VerticalAlignment="Center"
-                    AutomationProperties.Name="{x:Bind ViewModel.QualityPickerName, Mode=OneWay}"
-                    Content="{x:Bind ViewModel.QualityButtonText, Mode=OneWay}"
-                    Visibility="{x:Bind Not(ViewModel.IsOnAir), Mode=OneWay}">
-                    <DropDownButton.Flyout>
-                        <Flyout Opening="Picker_Opening" Placement="Top">
-                            <StackPanel Width="260" Spacing="12">
-                                <RadioButtons
-                                    x:Name="QualityRadios"
-                                    Header="{x:Bind core:Strings.Quality}"
-                                    IsEnabled="{x:Bind ViewModel.CanChooseQuality, Mode=OneWay}"
-                                    ItemTemplate="{StaticResource PresetTemplate}"
-                                    ItemsSource="{x:Bind ViewModel.Presets}"
-                                    SelectionChanged="QualityRadios_SelectionChanged" />
-                                <RadioButtons
-                                    x:Name="SharpnessRadios"
-                                    Header="{x:Bind core:Strings.Sharpness}"
-                                    ItemTemplate="{StaticResource SharpnessTemplate}"
-                                    ItemsSource="{x:Bind ViewModel.SharpnessChoices, Mode=OneWay}"
-                                    SelectionChanged="SharpnessRadios_SelectionChanged" />
-                                <TextBlock
-                                    Style="{StaticResource SecondaryTextStyle}"
-                                    Text="{x:Bind ViewModel.NetworkLoadText, Mode=OneWay}"
-                                    TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Flyout>
-                    </DropDownButton.Flyout>
-                </DropDownButton>
-                <TextBlock
-                    VerticalAlignment="Center"
-                    Style="{StaticResource SecondaryTextStyle}"
-                    Text="{x:Bind ViewModel.QualityButtonText, Mode=OneWay}"
-                    Visibility="{x:Bind ViewModel.IsOnAir, Mode=OneWay}" />
-            </StackPanel>
-
             <!-- Shut down or restart the ticked PCs: each menu line asks for confirmation first. -->
             <DropDownButton
-                Grid.Column="2"
+                Grid.Column="1"
                 Padding="14,10"
                 AutomationProperties.Name="{x:Bind core:Strings.Power_Button}"
                 FontSize="15"
@@ -368,7 +373,7 @@
                 flyout is attached rather than the button's own, which would open on every click.
             -->
             <Button
-                Grid.Column="3"
+                Grid.Column="2"
                 Padding="24,10"
                 FontSize="15"
                 FontWeight="SemiBold"
@@ -411,7 +416,7 @@
 
             <!-- One send at a time: the button waits while one runs. -->
             <Button
-                Grid.Column="4"
+                Grid.Column="3"
                 Padding="24,10"
                 FontSize="15"
                 FontWeight="SemiBold"
@@ -423,7 +428,7 @@
                 </StackPanel>
             </Button>
             <Button
-                Grid.Column="5"
+                Grid.Column="4"
                 Padding="24,10"
                 FontSize="15"
                 FontWeight="SemiBold"
@@ -437,7 +442,7 @@
                 </StackPanel>
             </Button>
             <Button
-                Grid.Column="5"
+                Grid.Column="4"
                 Padding="24,10"
                 FontSize="15"
                 FontWeight="SemiBold"
