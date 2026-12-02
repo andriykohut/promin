@@ -11,7 +11,7 @@ order: 4
 
 ## The room code
 
-- The room code is stored in a file that people using that PC can read. Pair each PC straight after setting its code. Until it is paired, anyone who knows the code can pair it to a different console.
+- The room code is stored in a file that only the PC's administrators can read. Pair each PC straight after setting its code. Until it is paired, anyone who knows the code can pair it to a different console.
 - On **Set up devices**, pair only the PCs you can account for. A device that knows the code can announce itself under any name.
 
 ## What only the paired console can do

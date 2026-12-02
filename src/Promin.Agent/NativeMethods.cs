@@ -2,7 +2,10 @@ using System.Runtime.InteropServices;
 
 namespace Promin.Agent;
 
-/// <summary>The Win32 calls the render window, the lock screen, the input block and the console output need.</summary>
+/// <summary>
+/// The Win32 calls the render window, the lock screen, the input block, the console output and the data folder check
+/// need.
+/// </summary>
 internal static class NativeMethods
 {
     public delegate nint WindowProcedure(nint hwnd, uint message, nint wParam, nint lParam);
@@ -657,4 +660,15 @@ internal static class NativeMethods
     [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool AssocIsDangerous(string association);
+
+    /// <summary>BY_HANDLE_FILE_INFORMATION. Only the number of names the file has on disk is read.</summary>
+    [StructLayout(LayoutKind.Explicit, Size = 52)]
+    public struct FileInformation
+    {
+        [FieldOffset(40)] public uint NumberOfLinks;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool GetFileInformationByHandle(SafeHandle file, out FileInformation information);
 }

@@ -8,7 +8,8 @@ internal readonly record struct ExternalCommand(string FileName, string Argument
 
 /// <summary>
 /// Installs and removes the agent service: registers it under SYSTEM to start with Windows, opens its UDP port,
-/// and locks its data folder to SYSTEM and administrators. The command strings are built in <see cref="Commands"/>
+/// and locks its data folder to SYSTEM and administrators, first moving aside one they did not make alone
+/// (<see cref="DataFolderTrust"/>). The command strings are built in <see cref="Commands"/>
 /// and unit-tested; running them and checking elevation are injected through <see cref="Environment"/> so the
 /// orchestration is tested with a fake and run for real from <c>Program</c>.
 /// </summary>
@@ -20,7 +21,8 @@ internal static class ServiceInstall
 
     private const string AgentExeName = "Promin.Agent.exe";
 
-    internal sealed record Environment(Func<bool> IsElevated, Func<ExternalCommand, int> RunCommand);
+    /// <param name="TrustedOwners">The accounts whose files in the data folder are trusted: SYSTEM and Administrators.</param>
+    internal sealed record Environment(Func<bool> IsElevated, Func<ExternalCommand, int> RunCommand, IReadOnlyCollection<SecurityIdentifier> TrustedOwners);
 
     internal static class Commands
     {
@@ -39,18 +41,16 @@ internal static class ServiceInstall
             $"advfirewall firewall add rule name=\"{FirewallRule}\" dir=in action=allow protocol=UDP localport=17843 program=\"{exePath}\"");
         public static ExternalCommand RemoveFirewall() => new("netsh.exe",
             $"advfirewall firewall delete rule name=\"{FirewallRule}\"");
-        public static ExternalCommand LockFolder(string agentDir) => new("icacls.exe",
-            $"\"{agentDir}\" /inheritance:r /grant:r \"*S-1-5-18:(OI)(CI)F\" \"*S-1-5-32-544:(OI)(CI)F\"");
-        // A separate call: icacls rejects /setowner combined with /grant or /inheritance (error 87). Giving the folder to
-        // Administrators means a standard user who pre-created it keeps no ownership (and no WRITE_DAC).
-        public static ExternalCommand SetOwner(string agentDir) => new("icacls.exe",
-            $"\"{agentDir}\" /setowner \"*S-1-5-32-544\"");
+        // /L: should a link have taken the folder's place since it was checked, the link is changed, not its target.
+        public static ExternalCommand LockFolder(string folder) => new("icacls.exe",
+            $"\"{folder}\" /inheritance:r /grant:r \"*S-1-5-18:(OI)(CI)F\" \"*S-1-5-32-544:(OI)(CI)F\" /L");
     }
 
     /// <summary>The real environment: elevation from the current Windows identity, commands run as hidden child processes.</summary>
     public static Environment ForThisMachine() => new(
         () => new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator),
-        RunCommand);
+        RunCommand,
+        [new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null)]);
 
     public static int Run(bool install, Environment env, AgentPaths paths, string exePath, TextWriter output)
     {
@@ -72,16 +72,12 @@ internal static class ServiceInstall
 
     private static int Install(Environment env, AgentPaths paths, string exePath, TextWriter output)
     {
-        System.IO.Directory.CreateDirectory(paths.AgentDirectory);
-        if (Fails(env, Commands.LockFolder(paths.AgentDirectory), output, "lock the data folder")) return ExitCodes.ServiceControlFailed;
-
-        // Best effort: the lock already keeps standard users out of a folder the installer created; re-owning it also
-        // covers a folder a standard user pre-created. A failure here never blocks the install.
-        var owned = env.RunCommand(Commands.SetOwner(paths.AgentDirectory));
-        if (owned != 0)
+        if (PrepareDataFolder(env, Path.GetDirectoryName(paths.AgentDirectory)!, output) is { } failed)
         {
-            output.WriteLine($"Note: the data folder's owner could not be set (icacls returned {owned}); it is still locked to SYSTEM and administrators.");
+            return failed;
         }
+
+        System.IO.Directory.CreateDirectory(paths.AgentDirectory);
 
         var create = env.RunCommand(Commands.Register(exePath));
         if (create == 1073) // service already exists → update its binPath/start/account in case the exe moved
@@ -107,6 +103,58 @@ internal static class ServiceInstall
 
         output.WriteLine($"Promin Agent is installed and running. It starts with Windows. Data is in {paths.AgentDirectory}.");
         return ExitCodes.Success;
+    }
+
+    /// <summary>
+    /// Leaves <paramref name="dataFolder"/> a folder locked to SYSTEM and administrators that holds only what they
+    /// made, moving aside any folder there that does not qualify, and says so. Returns null when it is ready, or the
+    /// exit code to stop the install with.
+    /// </summary>
+    private static int? PrepareDataFolder(Environment env, string dataFolder, TextWriter output)
+    {
+        const int Rounds = 3;
+        bool IsTrustedFolder() => System.IO.Directory.Exists(dataFolder) && DataFolderTrust.IsTrustedItem(dataFolder, env.TrustedOwners);
+        try
+        {
+            for (var round = 0; round < Rounds; round++)
+            {
+                if (Path.Exists(dataFolder) && !IsTrustedFolder())
+                {
+                    MoveAside(dataFolder, output);
+                }
+
+                System.IO.Directory.CreateDirectory(dataFolder);
+                if (!IsTrustedFolder())
+                {
+                    continue; // someone else made it between the move and the create
+                }
+
+                if (Fails(env, Commands.LockFolder(dataFolder), output, "lock the data folder")) return ExitCodes.ServiceControlFailed;
+
+                // Once locked, nobody else can add to the folder or replace it, so what the walk finds stays as it is.
+                // The folder is checked last because only one somebody else made could have been swapped meanwhile.
+                if (DataFolderTrust.HoldsOnlyTrustedItems(dataFolder, env.TrustedOwners) && IsTrustedFolder())
+                {
+                    return null;
+                }
+
+                MoveAside(dataFolder, output);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            output.WriteLine($"The data folder {dataFolder} could not be made ready: {e.Message}");
+            return ExitCodes.FileUnusable;
+        }
+
+        output.WriteLine($"Each new {dataFolder} was replaced by a folder SYSTEM or administrators did not make, so the service was not set up.");
+        return ExitCodes.FileUnusable;
+    }
+
+    private static void MoveAside(string dataFolder, TextWriter output)
+    {
+        var aside = DataFolderTrust.MoveAside(dataFolder, DateTime.Now);
+        output.WriteLine($"{dataFolder} held something SYSTEM or administrators did not make, so it was moved to {aside}. Set this PC's room code again, then pair it again from the console PC.");
     }
 
     private static int Uninstall(Environment env, AgentPaths paths, TextWriter output)

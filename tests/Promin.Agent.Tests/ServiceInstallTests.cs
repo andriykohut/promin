@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Promin.Agent;
 
 namespace Promin.Agent.Tests;
@@ -6,8 +9,152 @@ public class ServiceInstallTests
 {
     private const string AgentExe = "C:\\p\\Promin.Agent.exe";
 
-    private static ServiceInstall.Environment Fake(bool elevated, List<ExternalCommand> ran, Func<ExternalCommand, int>? result = null) =>
-        new(() => elevated, cmd => { ran.Add(cmd); return result?.Invoke(cmd) ?? 0; });
+    // Whoever runs the tests owns the folders they make: the user, or Administrators when elevated. The tests trust
+    // that owner in place of SYSTEM and Administrators.
+    private static readonly SecurityIdentifier Me = OwnerOfANewFolder();
+
+    private static ServiceInstall.Environment Fake(
+        bool elevated, List<ExternalCommand> ran, Func<ExternalCommand, int>? result = null, SecurityIdentifier[]? trustedOwners = null) =>
+        new(() => elevated, cmd => { ran.Add(cmd); return result?.Invoke(cmd) ?? 0; }, trustedOwners ?? [Me]);
+
+    private static SecurityIdentifier OwnerOfANewFolder()
+    {
+        using var temp = new TempDirectory();
+        return (SecurityIdentifier)new DirectoryInfo(temp.Path).GetAccessControl(AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier))!;
+    }
+
+    private static string DataFolder(TempDirectory temp) => Path.GetDirectoryName(temp.Paths.AgentDirectory)!;
+
+    private static string[] MovedAside(TempDirectory temp) =>
+        Directory.GetFileSystemEntries(Path.GetDirectoryName(DataFolder(temp))!, "Promin.untrusted-*");
+
+    private static int Install(TempDirectory temp, ServiceInstall.Environment env, StringWriter? output = null) =>
+        ServiceInstall.Run(install: true, env, temp.Paths, AgentExe, output ?? new StringWriter());
+
+    /// <summary>Makes a junction (<c>/J</c>) or a hard link (<c>/H</c>) with cmd's mklink, which needs no privilege for either.</summary>
+    private static void Mklink(string kind, string link, string target)
+    {
+        using var process = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink {kind} \"{link}\" \"{target}\"")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+        })!;
+        process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        Assert.Equal(0, process.ExitCode);
+    }
+
+    private static void SeedRoomCodeAndPairing(TempDirectory temp)
+    {
+        Directory.CreateDirectory(temp.Paths.AgentDirectory);
+        File.WriteAllText(temp.Paths.RoomCodeFile, "{\"roomCode\":\"123456\"}");
+        File.WriteAllText(temp.Paths.MastersFile, "[]");
+    }
+
+    [Fact]
+    public void Install_KeepsADataFolderItTrusts()
+    {
+        using var temp = new TempDirectory();
+        SeedRoomCodeAndPairing(temp);
+        var output = new StringWriter();
+
+        var code = Install(temp, Fake(elevated: true, []), output);
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.Equal("{\"roomCode\":\"123456\"}", File.ReadAllText(temp.Paths.RoomCodeFile));
+        Assert.True(File.Exists(temp.Paths.MastersFile));
+        Assert.Empty(MovedAside(temp));
+        Assert.DoesNotContain("untrusted", output.ToString());
+    }
+
+    [Fact]
+    public void Install_MovesAsideADataFolderWithALinkInside_WithoutTouchingWhereItPoints()
+    {
+        using var temp = new TempDirectory();
+        SeedRoomCodeAndPairing(temp);
+        var elsewhere = temp.File("elsewhere");
+        Directory.CreateDirectory(elsewhere);
+        File.WriteAllText(Path.Combine(elsewhere, "keep.txt"), "keep");
+        Mklink("/J", temp.Paths.UpdateDirectory, elsewhere);
+        var output = new StringWriter();
+
+        var code = Install(temp, Fake(elevated: true, []), output);
+
+        Assert.Equal(ExitCodes.Success, code);
+        var aside = Assert.Single(MovedAside(temp));
+        Assert.True(File.Exists(Path.Combine(aside, "agent.json")));
+        Assert.Equal("keep", File.ReadAllText(Path.Combine(elsewhere, "keep.txt")));
+        Assert.False(Directory.Exists(temp.Paths.UpdateDirectory));
+        Assert.False(File.Exists(temp.Paths.RoomCodeFile));
+        Assert.Contains(aside, output.ToString());
+        Assert.Contains("room code", output.ToString());
+    }
+
+    [Fact]
+    public void Install_MovesAsideADataFolderThatIsALink()
+    {
+        using var temp = new TempDirectory();
+        var elsewhere = temp.File("elsewhere");
+        Directory.CreateDirectory(elsewhere);
+        File.WriteAllText(Path.Combine(elsewhere, "agent.json"), "theirs");
+        Directory.CreateDirectory(Path.GetDirectoryName(DataFolder(temp))!);
+        Mklink("/J", DataFolder(temp), elsewhere);
+
+        var code = Install(temp, Fake(elevated: true, []));
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.Single(MovedAside(temp));
+        Assert.Equal("theirs", File.ReadAllText(Path.Combine(elsewhere, "agent.json")));
+        Assert.False(File.GetAttributes(DataFolder(temp)).HasFlag(FileAttributes.ReparsePoint));
+        Assert.False(File.Exists(temp.Paths.RoomCodeFile));
+    }
+
+    [Fact]
+    public void Install_MovesAsideADataFolderThatIsAFile()
+    {
+        using var temp = new TempDirectory();
+        Directory.CreateDirectory(Path.GetDirectoryName(DataFolder(temp))!);
+        File.WriteAllText(DataFolder(temp), "not a folder");
+
+        var code = Install(temp, Fake(elevated: true, []));
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.Equal("not a folder", File.ReadAllText(Assert.Single(MovedAside(temp))));
+        Assert.True(Directory.Exists(temp.Paths.AgentDirectory));
+    }
+
+    [Fact]
+    public void Install_MovesAsideADataFolderHoldingAFileWithTwoNames()
+    {
+        using var temp = new TempDirectory();
+        SeedRoomCodeAndPairing(temp);
+        var outside = temp.File("outside.json");
+        File.WriteAllText(outside, "[]");
+        File.Delete(temp.Paths.MastersFile);
+        Mklink("/H", temp.Paths.MastersFile, outside);
+
+        var code = Install(temp, Fake(elevated: true, []));
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.Single(MovedAside(temp));
+        Assert.True(File.Exists(outside));
+        Assert.False(File.Exists(temp.Paths.MastersFile));
+    }
+
+    [Fact]
+    public void Install_WhenNoDataFolderIsOwnedByATrustedAccount_MovesThemAside_AndStopsBeforeTheService()
+    {
+        using var temp = new TempDirectory();
+        SeedRoomCodeAndPairing(temp);
+        var ran = new List<ExternalCommand>();
+
+        var code = Install(temp, Fake(elevated: true, ran, trustedOwners: []));
+
+        Assert.Equal(ExitCodes.FileUnusable, code);
+        Assert.Contains(MovedAside(temp), aside => File.Exists(Path.Combine(aside, "agent.json")));
+        Assert.DoesNotContain(ran, c => c.FileName == "sc.exe");
+    }
 
     [Fact]
     public void Install_WithoutAdministrator_SaysSo_RunsNothing_AndReturnsNotElevated()
@@ -39,7 +186,7 @@ public class ServiceInstallTests
     }
 
     [Fact]
-    public void Install_RegistersTheService_AddsTheFirewallRule_AndLocksTheFolder()
+    public void Install_RegistersTheService_AddsTheFirewallRule_AndLocksTheDataFolder()
     {
         using var temp = new TempDirectory();
         var ran = new List<ExternalCommand>();
@@ -50,7 +197,9 @@ public class ServiceInstallTests
         Assert.Contains(ran, c => c.FileName == "sc.exe" && c.Arguments.Contains("create") && c.Arguments.Contains("ProminAgent"));
         Assert.Contains(ran, c => c.FileName == "sc.exe" && c.Arguments.Contains("--service"));
         Assert.Contains(ran, c => c.FileName == "netsh.exe" && c.Arguments.Contains("17843"));
-        Assert.Contains(ran, c => c.FileName == "icacls.exe");
+        Assert.Contains(ran, c => c.FileName == "icacls.exe" && c.Arguments.StartsWith($"\"{DataFolder(temp)}\" "));
+        Assert.True(Directory.Exists(temp.Paths.AgentDirectory));
+        Assert.Empty(MovedAside(temp));
     }
 
     [Fact]
@@ -129,17 +278,12 @@ public class ServiceInstallTests
         Assert.Contains("localport=17843", firewall.Arguments);
         Assert.Contains("program=", firewall.Arguments);
 
-        var lockFolder = ServiceInstall.Commands.LockFolder("C:\\ProgramData\\Promin\\Agent");
+        var lockFolder = ServiceInstall.Commands.LockFolder("C:\\ProgramData\\Promin");
         Assert.Equal("icacls.exe", lockFolder.FileName);
         Assert.Contains("/inheritance:r", lockFolder.Arguments);
         Assert.Contains("/grant:r", lockFolder.Arguments);
         Assert.Contains("*S-1-5-18", lockFolder.Arguments);
         Assert.Contains("*S-1-5-32-544", lockFolder.Arguments);
-        Assert.DoesNotContain("/setowner", lockFolder.Arguments); // must be a separate call — icacls rejects the combination (error 87)
-
-        var setOwner = ServiceInstall.Commands.SetOwner("C:\\ProgramData\\Promin\\Agent");
-        Assert.Equal("icacls.exe", setOwner.FileName);
-        Assert.Contains("/setowner", setOwner.Arguments);
-        Assert.Contains("*S-1-5-32-544", setOwner.Arguments);
+        Assert.EndsWith(" /L", lockFolder.Arguments); // a link at the folder's path is locked itself, never what it points to
     }
 }
