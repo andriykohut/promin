@@ -288,7 +288,10 @@ public sealed class RoomWallViewModel : INotifyPropertyChanged
     /// <summary>The panel's title, counting the ticked online PCs that are not locked.</summary>
     public string LockPanelTitle => _lockPanelTitle;
 
-    /// <summary>Says the offline PCs will not be locked; empty when none is offline.</summary>
+    /// <summary>
+    /// Says the offline PCs that kept their tick will not be locked; empty when none did. Their tiles show no tick
+    /// while offline.
+    /// </summary>
     public string LockPanelOfflineLine => _lockPanelOfflineLine;
 
     /// <summary>Whether the power button is enabled: off air, with a ticked PC online.</summary>
@@ -1305,6 +1308,7 @@ public sealed class RoomWallViewModel : INotifyPropertyChanged
         var selectedAndOnline = 0;
         var anyOnline = false;
         var offlineNames = new List<string>();
+        var tickedOfflineNames = new List<string>();
         var droppingNames = new List<string>();
         var reconnectingNames = new List<string>();
         var locked = 0;
@@ -1383,6 +1387,11 @@ public sealed class RoomWallViewModel : INotifyPropertyChanged
                 case PcTileState.Offline:
                     offline++;
                     offlineNames.Add(tile.Name);
+                    if (member.Selected)
+                    {
+                        tickedOfflineNames.Add(tile.Name);
+                    }
+
                     break;
                 case PcTileState.Receiving:
                     receiving++;
@@ -1417,7 +1426,7 @@ public sealed class RoomWallViewModel : INotifyPropertyChanged
         }
 
         Set(ref _lockPanelTitle, WallText.LockPanelTitle(tickedNotLocked), nameof(LockPanelTitle));
-        Set(ref _lockPanelOfflineLine, WallText.LockOfflineLine(offlineNames), nameof(LockPanelOfflineLine));
+        Set(ref _lockPanelOfflineLine, WallText.LockOfflineLine(tickedOfflineNames), nameof(LockPanelOfflineLine));
         Set(ref _canPower, selectable && !updating && tickedOnline > 0, nameof(CanPower));
         Set(ref _shutDownMenuText, WallText.ShutDownMenu(tickedOnline), nameof(ShutDownMenuText));
         Set(ref _restartMenuText, WallText.RestartMenu(tickedOnline), nameof(RestartMenuText));

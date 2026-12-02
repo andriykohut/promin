@@ -35,12 +35,12 @@ public sealed class RoomWallLockTests
         }
     }
 
-    /// <summary>Ten members, every one ticked, every one seen but PC-07.</summary>
-    private RoomWallViewModel TenWithSevenOffline()
+    /// <summary>Ten members, every one seen but PC-07, and every one ticked unless <paramref name="sevenTicked"/> is false.</summary>
+    private RoomWallViewModel TenWithSevenOffline(bool sevenTicked = true)
     {
         for (var n = 1; n <= 10; n++)
         {
-            _store.Members.Add(new RoomMember(Id(n), $"PC-{n:00}", $"192.168.1.{20 + n}", 17843, PairedOn, true));
+            _store.Members.Add(new RoomMember(Id(n), $"PC-{n:00}", $"192.168.1.{20 + n}", 17843, PairedOn, n != 7 || sevenTicked));
         }
 
         var vm = new RoomWallViewModel(_store, _discovery, _broadcast, _connections, _pairing, _settings, () => _now, a => a());
@@ -106,6 +106,14 @@ public sealed class RoomWallLockTests
         Assert.False(vm.LockButtonUnlocks);
         Assert.Equal("Lock 8 PCs", vm.LockPanelTitle);
         Assert.Equal("PC-07 is offline and won’t be locked.", vm.LockPanelOfflineLine);
+    }
+
+    [Fact]
+    public void ThePanel_NamesNoOfflinePc_ThatIsNotTicked()
+    {
+        var vm = TenWithSevenOffline(sevenTicked: false);
+        Assert.Equal("Lock 9 PCs", vm.LockPanelTitle);
+        Assert.Equal(string.Empty, vm.LockPanelOfflineLine);
     }
 
     [Fact]
