@@ -9,13 +9,19 @@ public class ServiceInstallTests
 {
     private const string AgentExe = "C:\\p\\Promin.Agent.exe";
 
-    // Whoever runs the tests owns the folders they make: the user, or Administrators when elevated. The tests trust that
-    // owner beside SYSTEM and Administrators, who share the temp folder's permissions with it, and make it the owner of
-    // the folders the install creates, as Administrators is on an agent PC.
-    private static readonly SecurityIdentifier Me = OwnerOfANewFolder();
-
+    // Whoever runs the tests owns the folders they make: the user, or Administrators when elevated, as on CI. The temp
+    // folder grants the user, SYSTEM and Administrators, so the tests trust all of them, and the owner comes first, as
+    // the owner of the folders the install creates, the part Administrators plays on an agent PC.
     private static readonly SecurityIdentifier[] Trusted =
-        [Me, new(WellKnownSidType.LocalSystemSid, null), new(WellKnownSidType.BuiltinAdministratorsSid, null)];
+    [
+        .. new[]
+        {
+            OwnerOfANewFolder(),
+            WindowsIdentity.GetCurrent().User!,
+            new(WellKnownSidType.LocalSystemSid, null),
+            new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
+        }.Distinct(),
+    ];
 
     private static ServiceInstall.Environment Fake(bool elevated, List<ExternalCommand> ran, Func<ExternalCommand, int>? result = null) =>
         new(() => elevated, cmd => { ran.Add(cmd); return result?.Invoke(cmd) ?? 0; }, Trusted);
