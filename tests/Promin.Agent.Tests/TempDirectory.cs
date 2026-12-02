@@ -25,6 +25,13 @@ internal sealed class TempDirectory : IDisposable
     {
         try
         {
+            // Directory.Delete stops at a junction for a standard user, as it tries to unmount it first, so links go first.
+            var everything = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 };
+            foreach (var link in new DirectoryInfo(Path).EnumerateDirectories("*", everything).Where(d => d.LinkTarget is not null).ToList())
+            {
+                link.Delete();
+            }
+
             Directory.Delete(Path, recursive: true);
         }
         catch (IOException)

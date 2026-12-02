@@ -17,7 +17,10 @@ internal static class ExitCodes
     /// <summary>The listener could not start: the port could not be bound, or this PC's own certificate cannot complete a handshake.</summary>
     public const int ListenerFailed = 4;
 
-    /// <summary>A file the agent needs could not be read or written (identity, pinned console PCs, room code).</summary>
+    /// <summary>
+    /// A file the agent needs could not be read or written (identity, pinned console PCs, room code), or --install could
+    /// not get a data folder that only SYSTEM and administrators made.
+    /// </summary>
     public const int FileUnusable = 5;
 
     /// <summary>An --install or --uninstall was run without administrator rights.</summary>
