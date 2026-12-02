@@ -5,7 +5,7 @@ order: 3
 
 ## Upgrading
 
-When a newer Promin is out, the console says so in the bar above the PCs. Click **Update**: this PC updates first, after Windows asks for permission, then every connected agent PC. Each PC drops off for about a minute while it updates, and nothing appears on its screen. An upgrade keeps the room code and the pairing. The exception is a PC where someone without administrator rights made something in `C:\ProgramData\Promin`: setup renames that folder, and the PC needs its room code set and to be paired again. **Update** is unavailable while you broadcast, send files, view or control a PC, or have a PC locked.
+When a newer Promin is out, the console says so in the bar above the PCs. Click **Update**: this PC updates first, after Windows asks for permission, then every connected agent PC. Each PC drops off for about a minute while it updates, and nothing appears on its screen. An upgrade keeps the room code and the pairing. The exception is a PC where something in `C:\ProgramData\Promin` belongs to, or is open to, an account other than SYSTEM and the Administrators group, or is a link: setup renames that folder, and the PC needs its room code set and to be paired again. **Update** is unavailable while you broadcast, send files, view or control a PC, or have a PC locked.
 
 A PC that was off, or did not update, gets an orange arrow after its name, and the bar names it. Click **Update** again once it is on. The console keeps the setup it downloaded, so this works without internet.
 

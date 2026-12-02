@@ -9,13 +9,16 @@ public class ServiceInstallTests
 {
     private const string AgentExe = "C:\\p\\Promin.Agent.exe";
 
-    // Whoever runs the tests owns the folders they make: the user, or Administrators when elevated. The tests trust
-    // that owner in place of SYSTEM and Administrators.
+    // Whoever runs the tests owns the folders they make: the user, or Administrators when elevated. The tests trust that
+    // owner beside SYSTEM and Administrators, who share the temp folder's permissions with it, and make it the owner of
+    // the folders the install creates, as Administrators is on an agent PC.
     private static readonly SecurityIdentifier Me = OwnerOfANewFolder();
 
-    private static ServiceInstall.Environment Fake(
-        bool elevated, List<ExternalCommand> ran, Func<ExternalCommand, int>? result = null, SecurityIdentifier[]? trustedOwners = null) =>
-        new(() => elevated, cmd => { ran.Add(cmd); return result?.Invoke(cmd) ?? 0; }, trustedOwners ?? [Me]);
+    private static readonly SecurityIdentifier[] Trusted =
+        [Me, new(WellKnownSidType.LocalSystemSid, null), new(WellKnownSidType.BuiltinAdministratorsSid, null)];
+
+    private static ServiceInstall.Environment Fake(bool elevated, List<ExternalCommand> ran, Func<ExternalCommand, int>? result = null) =>
+        new(() => elevated, cmd => { ran.Add(cmd); return result?.Invoke(cmd) ?? 0; }, Trusted);
 
     private static SecurityIdentifier OwnerOfANewFolder()
     {
@@ -143,17 +146,74 @@ public class ServiceInstallTests
     }
 
     [Fact]
-    public void Install_WhenNoDataFolderIsOwnedByATrustedAccount_MovesThemAside_AndStopsBeforeTheService()
+    public void Install_MovesAsideADataFolderWhereAFileGrantsSomeoneElseAccess()
     {
         using var temp = new TempDirectory();
         SeedRoomCodeAndPairing(temp);
-        var ran = new List<ExternalCommand>();
+        var roomCode = new FileInfo(temp.Paths.RoomCodeFile);
+        var rules = roomCode.GetAccessControl();
+        rules.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null), FileSystemRights.Modify, AccessControlType.Allow));
+        roomCode.SetAccessControl(rules);
 
-        var code = Install(temp, Fake(elevated: true, ran, trustedOwners: []));
+        var code = Install(temp, Fake(elevated: true, []));
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.True(File.Exists(Path.Combine(Assert.Single(MovedAside(temp)), "agent.json")));
+        Assert.False(File.Exists(temp.Paths.RoomCodeFile));
+    }
+
+    [Fact]
+    public void Install_MovesAsideADataFolderThatGrantsSomeoneElseAccess()
+    {
+        using var temp = new TempDirectory();
+        SeedRoomCodeAndPairing(temp);
+        var folder = new DirectoryInfo(DataFolder(temp));
+        var rules = folder.GetAccessControl();
+        rules.AddAccessRule(new FileSystemAccessRule(
+            new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null), FileSystemRights.Modify,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        folder.SetAccessControl(rules);
+
+        var code = Install(temp, Fake(elevated: true, []));
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.Single(MovedAside(temp));
+        Assert.False(File.Exists(temp.Paths.RoomCodeFile));
+    }
+
+    [Fact]
+    public void Install_MakesItsFolders_OwnedByTheFirstTrustedAccount_AndOpenOnlyToTrustedAccounts()
+    {
+        using var temp = new TempDirectory();
+
+        var code = Install(temp, Fake(elevated: true, []));
+
+        Assert.Equal(ExitCodes.Success, code);
+        foreach (var folder in new[] { DataFolder(temp), temp.Paths.AgentDirectory })
+        {
+            var security = new DirectoryInfo(folder).GetAccessControl();
+            Assert.Equal(Trusted[0], security.GetOwner(typeof(SecurityIdentifier)));
+            Assert.True(security.AreAccessRulesProtected); // nothing from %ProgramData%, which lets every user add files
+
+            Assert.All(
+                security.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>(),
+                rule => Assert.Contains((SecurityIdentifier)rule.IdentityReference, Trusted));
+        }
+    }
+
+    [Fact]
+    public void Install_WhenTheDataFolderCannotBeMade_StopsBeforeTheService()
+    {
+        using var temp = new TempDirectory();
+        File.WriteAllText(Path.GetDirectoryName(DataFolder(temp))!, "a file where its parent folder belongs");
+        var ran = new List<ExternalCommand>();
+        var output = new StringWriter();
+
+        var code = Install(temp, Fake(elevated: true, ran), output);
 
         Assert.Equal(ExitCodes.FileUnusable, code);
-        Assert.Contains(MovedAside(temp), aside => File.Exists(Path.Combine(aside, "agent.json")));
         Assert.DoesNotContain(ran, c => c.FileName == "sc.exe");
+        Assert.Contains(DataFolder(temp), output.ToString());
     }
 
     [Fact]

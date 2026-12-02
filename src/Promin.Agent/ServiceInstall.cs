@@ -21,8 +21,11 @@ internal static class ServiceInstall
 
     private const string AgentExeName = "Promin.Agent.exe";
 
-    /// <param name="TrustedOwners">The accounts whose files in the data folder are trusted: SYSTEM and Administrators.</param>
-    internal sealed record Environment(Func<bool> IsElevated, Func<ExternalCommand, int> RunCommand, IReadOnlyCollection<SecurityIdentifier> TrustedOwners);
+    /// <param name="TrustedAccounts">
+    /// The only accounts that may own or have access to anything in the data folder: Administrators, which owns the
+    /// folders the install makes, and SYSTEM.
+    /// </param>
+    internal sealed record Environment(Func<bool> IsElevated, Func<ExternalCommand, int> RunCommand, IReadOnlyCollection<SecurityIdentifier> TrustedAccounts);
 
     internal static class Commands
     {
@@ -50,7 +53,7 @@ internal static class ServiceInstall
     public static Environment ForThisMachine() => new(
         () => new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator),
         RunCommand,
-        [new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null)]);
+        [new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null), new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null)]);
 
     public static int Run(bool install, Environment env, AgentPaths paths, string exePath, TextWriter output)
     {
@@ -77,7 +80,7 @@ internal static class ServiceInstall
             return failed;
         }
 
-        System.IO.Directory.CreateDirectory(paths.AgentDirectory);
+        DataFolderTrust.CreateFolder(paths.AgentDirectory, env.TrustedAccounts);
 
         var create = env.RunCommand(Commands.Register(exePath));
         if (create == 1073) // service already exists → update its binPath/start/account in case the exe moved
@@ -107,24 +110,26 @@ internal static class ServiceInstall
 
     /// <summary>
     /// Leaves <paramref name="dataFolder"/> a folder locked to SYSTEM and administrators that holds only what they
-    /// made, moving aside any folder there that does not qualify, and says so. Returns null when it is ready, or the
-    /// exit code to stop the install with.
+    /// own and they alone can open, moving aside any folder there that does not qualify, and says so. Returns null
+    /// when it is ready, or the exit code to stop the install with.
     /// </summary>
     private static int? PrepareDataFolder(Environment env, string dataFolder, TextWriter output)
     {
         const int Rounds = 3;
-        bool IsTrustedFolder() => System.IO.Directory.Exists(dataFolder) && DataFolderTrust.IsTrustedItem(dataFolder, env.TrustedOwners);
+        var trusted = env.TrustedAccounts;
+        // Before the lock only the owner is checked: an earlier install left the folder open to %ProgramData%'s Users.
+        bool IsOwnedFolder() => System.IO.Directory.Exists(dataFolder) && DataFolderTrust.IsOwnedByTrustedAccount(dataFolder, trusted);
         try
         {
             for (var round = 0; round < Rounds; round++)
             {
-                if (Path.Exists(dataFolder) && !IsTrustedFolder())
+                if (Path.Exists(dataFolder) && !IsOwnedFolder())
                 {
                     MoveAside(dataFolder, output);
                 }
 
-                System.IO.Directory.CreateDirectory(dataFolder);
-                if (!IsTrustedFolder())
+                DataFolderTrust.CreateFolder(dataFolder, trusted);
+                if (!IsOwnedFolder())
                 {
                     continue; // someone else made it between the move and the create
                 }
@@ -133,7 +138,9 @@ internal static class ServiceInstall
 
                 // Once locked, nobody else can add to the folder or replace it, so what the walk finds stays as it is.
                 // The folder is checked last because only one somebody else made could have been swapped meanwhile.
-                if (DataFolderTrust.HoldsOnlyTrustedItems(dataFolder, env.TrustedOwners) && IsTrustedFolder())
+                if (DataFolderTrust.HoldsOnlyTrustedItems(dataFolder, trusted)
+                    && System.IO.Directory.Exists(dataFolder)
+                    && DataFolderTrust.IsTrustedItem(dataFolder, trusted))
                 {
                     return null;
                 }
@@ -154,7 +161,7 @@ internal static class ServiceInstall
     private static void MoveAside(string dataFolder, TextWriter output)
     {
         var aside = DataFolderTrust.MoveAside(dataFolder, DateTime.Now);
-        output.WriteLine($"{dataFolder} held something SYSTEM or administrators did not make, so it was moved to {aside}. Set this PC's room code again, then pair it again from the console PC.");
+        output.WriteLine($"{dataFolder} held something that was not SYSTEM's or administrators' alone, so it was moved to {aside}. Set this PC's room code again, then pair it again from the console PC.");
     }
 
     private static int Uninstall(Environment env, AgentPaths paths, TextWriter output)
