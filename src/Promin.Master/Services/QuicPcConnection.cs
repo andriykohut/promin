@@ -40,13 +40,13 @@ public sealed class QuicPcConnection(QuicChannel channel) : IPcConnection
         }
     }
 
-    /// <summary>The next <see cref="LockState"/> or <see cref="PowerState"/> on the lock stream; anything else the agent sends there is skipped.</summary>
+    /// <summary>The next <see cref="LockState"/>, <see cref="PowerState"/> or <see cref="WebsiteState"/> on the lock stream; anything else the agent sends there is skipped.</summary>
     public async Task<ControlMessage> ReceiveLockStreamAsync(CancellationToken ct)
     {
         var stream = await LockStreamAsync().ConfigureAwait(false);
         while (true)
         {
-            if (await stream.ReceiveAsync(ct).ConfigureAwait(false) is var message and (LockState or PowerState))
+            if (await stream.ReceiveAsync(ct).ConfigureAwait(false) is var message and (LockState or PowerState or WebsiteState))
             {
                 return message;
             }
@@ -61,6 +61,9 @@ public sealed class QuicPcConnection(QuicChannel channel) : IPcConnection
 
     public async Task SendPowerAsync(PowerAction action, CancellationToken ct) =>
         await (await LockStreamAsync().ConfigureAwait(false)).SendAsync(new PowerPc(action), ct).ConfigureAwait(false);
+
+    public async Task SendOpenWebsiteAsync(string address, CancellationToken ct) =>
+        await (await LockStreamAsync().ConfigureAwait(false)).SendAsync(new OpenWebsite(address), ct).ConfigureAwait(false);
 
     /// <summary>
     /// Opens a stream for this session and waits for the agent's answer to <see cref="StartViewing"/>. The agent's

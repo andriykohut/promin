@@ -13,6 +13,7 @@ using Promin.Protocol.Video;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
@@ -146,6 +147,10 @@ public sealed partial class RoomPage : Page
 
     public bool CanSendFiles(bool sending, bool emptyRoom, bool updating) => !sending && !emptyRoom && !updating;
 
+    /// <summary>The Send button: available while either of its menu items is.</summary>
+    public bool CanSend(bool sending, bool emptyRoom, bool updating, bool canOpenWebsite) =>
+        CanSendFiles(sending, emptyRoom, updating) || canOpenWebsite;
+
     /// <summary>The strip's button: Stop sending is always available; Send again, which starts a send, not during an update.</summary>
     public bool CanStripAction(bool sending, bool updating) => sending || !updating;
 
@@ -252,6 +257,41 @@ public sealed partial class RoomPage : Page
         {
             FlyoutBase.ShowAttachedFlyout((FrameworkElement)sender);
         }
+    }
+
+    private void Website_Click(object sender, RoutedEventArgs e) => FlyoutBase.ShowAttachedFlyout(SendButton);
+
+    // The address stays from the last time, selected so that typing replaces it.
+    private void WebsitePanel_Opening(object sender, object e)
+    {
+        WebsiteHint.Visibility = Visibility.Collapsed;
+        WebsiteAddress.SelectAll();
+    }
+
+    private void WebsiteAddress_TextChanged(object sender, TextChangedEventArgs e) => WebsiteHint.Visibility = Visibility.Collapsed;
+
+    private void WebsiteAddress_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter)
+        {
+            e.Handled = true;
+            OpenWebsite();
+        }
+    }
+
+    private void OpenWebsite_Click(object sender, RoutedEventArgs e) => OpenWebsite();
+
+    private void OpenWebsite()
+    {
+        if (ViewModel.OpenWebsite(WebsiteAddress.Text))
+        {
+            WebsitePanel.Hide();
+            return;
+        }
+
+        WebsiteHint.Visibility = Visibility.Visible;
+        DispatcherQueue.TryEnqueue(() =>
+            FrameworkElementAutomationPeer.CreatePeerForElement(WebsiteHint)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged));
     }
 
     private void LockPanel_Opening(object sender, object e) => LockMessage.Text = string.Empty;

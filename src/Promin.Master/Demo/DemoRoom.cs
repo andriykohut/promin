@@ -131,6 +131,8 @@ internal sealed class DemoRoom
 
         public event Action<string, bool>? PowerAnswered;
 
+        public event Action<string, bool>? WebsiteAnswered;
+
         // The made-up PCs report no version, so the demo room never shows an update.
         public event Action<string, ReleaseVersion>? VersionReported { add { } remove { } }
 
@@ -183,6 +185,14 @@ internal sealed class DemoRoom
             if (action == PowerAction.Restart)
             {
                 _ = Task.Delay(RestartTakes).ContinueWith(_ => on[deviceId] = pc, TaskScheduler.Default);
+            }
+        }
+
+        public void OpenWebsite(string deviceId, string address)
+        {
+            if (_open.ContainsKey(deviceId))
+            {
+                WebsiteAnswered?.Invoke(deviceId, true);
             }
         }
 
