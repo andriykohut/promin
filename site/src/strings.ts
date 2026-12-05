@@ -72,7 +72,7 @@ const en = {
         details: [
           'Choose Send, then Website…, paste the address and press Open. The panel keeps it for the next time.',
           'A locked PC opens it behind the lock screen, so it is waiting when you unlock. During a broadcast it opens behind the picture.',
-          'Only web addresses open, never files or programs. The bar names any PC that did not open it.',
+          'Only web addresses open, never files or programs. If a PC does not open it, the bar says so.',
         ],
       },
       {
@@ -229,7 +229,7 @@ const uk: Strings = {
         details: [
           'Виберіть «Надіслати», потім «Вебсайт…», вставте адресу й натисніть «Відкрити». Панель запам’ятає її до наступного разу.',
           'Заблокований ПК відкриває сторінку за екраном блокування, тож після розблокування вона вже буде відкрита. Під час трансляції вона відкривається за картинкою.',
-          'Відкриваються лише вебадреси, ніколи файли чи програми. Консоль назве ПК, на якому сторінка не відкрилася.',
+          'Відкриваються лише вебадреси, ніколи файли чи програми. Якщо на якомусь ПК сторінка не відкриється, консоль про це скаже.',
         ],
       },
       {
