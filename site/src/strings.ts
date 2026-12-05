@@ -17,7 +17,7 @@ const en = {
     title: 'The whole room, from your PC.',
     more: 'More about each feature',
     screenshotAlt:
-      'The Promin console: a tile for each PC in the room, with Lock, Send files and Start broadcast along the bottom.',
+      'The Promin console: a tile for each PC in the room, with Lock, Send and Start broadcast along the bottom.',
     items: [
       {
         id: 'broadcast',
@@ -174,7 +174,7 @@ const uk: Strings = {
     title: 'Уся кімната — з вашого ПК.',
     more: 'Докладніше про кожну можливість',
     screenshotAlt:
-      'Консоль Promin: плитка для кожного ПК у кімнаті, а внизу кнопки блокування, надсилання файлів і трансляції.',
+      'Консоль Promin: плитка для кожного ПК у кімнаті, а внизу кнопки блокування, надсилання і трансляції.',
     items: [
       {
         id: 'broadcast',
