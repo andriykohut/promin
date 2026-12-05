@@ -112,6 +112,9 @@ internal static class AgentHost
 {
     private static readonly TimeSpan RestoreEvery = TimeSpan.FromSeconds(5);
 
+    // Under the console PC's wait for the answer, so a slow helper is reported as not opened rather than as silence.
+    private static readonly TimeSpan WebsiteWait = TimeSpan.FromSeconds(5);
+
     /// <summary>Records what nobody catches (a crash on a thread, a task nobody awaited) in the log. Once, from <c>Main</c>.</summary>
     public static void LogWhatNobodyCatches(AgentLog log)
     {
@@ -304,6 +307,32 @@ internal static class AgentHost
         }
     }
 
+    /// <summary>
+    /// Opens <paramref name="address"/> in the signed-in person's default browser through the helper; true when the
+    /// helper ended with success within <see cref="WebsiteWait"/>. Logs why not, without the address. Throws nothing.
+    /// </summary>
+    private static async Task<bool> OpenWebsiteAsync(Func<ISignedInPerson> person, string address, AgentLog log)
+    {
+        try
+        {
+            var helper = await person().RunHelperAsync(["--website", address], WebsiteWait).ConfigureAwait(false);
+            if (helper == ExitCodes.Success)
+            {
+                return true;
+            }
+
+            log.Write(helper is null
+                ? $"The helper that opens a website was still running after {WebsiteWait.TotalSeconds:0} seconds."
+                : $"The helper that opens a website failed with code {helper}.");
+        }
+        catch (Exception e)
+        {
+            log.Write($"The helper that opens a website could not be started: {e.Message}");
+        }
+
+        return false;
+    }
+
     private static async Task AcceptConsolePcsAsync(
         IAgentListener listener,
         NewestConnectionWins connections,
@@ -352,7 +381,12 @@ internal static class AgentHost
                     using var stopLockLink = CancellationTokenSource.CreateLinkedTokenSource(token);
                     var lockLink = screenLock is null
                         ? Task.CompletedTask
-                        : new LockLink(screenLock, mayLock: !onThisPc, power ?? (_ => false), log.Write).RunAsync(connection, stopLockLink.Token);
+                        : new LockLink(
+                            screenLock,
+                            mayLock: !onThisPc,
+                            power ?? (_ => false),
+                            address => person is null ? Task.FromResult(false) : OpenWebsiteAsync(person, address, log),
+                            log.Write).RunAsync(connection, stopLockLink.Token);
                     using var stopUpdate = CancellationTokenSource.CreateLinkedTokenSource(token);
                     var updateLink = new UpdateLink(updates.Installed, updates.Directory, UpdateSignature.ProjectPublicKey, updates.Accepted, log.Write)
                         .RunAsync(connection, stopUpdate.Token);

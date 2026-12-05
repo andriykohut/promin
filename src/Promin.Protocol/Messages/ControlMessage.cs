@@ -22,6 +22,8 @@ namespace Promin.Protocol.Messages;
 [JsonDerivedType(typeof(LockState), "lockState")]
 [JsonDerivedType(typeof(PowerPc), "powerPc")]
 [JsonDerivedType(typeof(PowerState), "powerState")]
+[JsonDerivedType(typeof(OpenWebsite), "openWebsite")]
+[JsonDerivedType(typeof(WebsiteState), "websiteState")]
 [JsonDerivedType(typeof(StartViewing), "startViewing")]
 [JsonDerivedType(typeof(TakeControl), "takeControl")]
 [JsonDerivedType(typeof(ControlState), "controlState")]
@@ -155,6 +157,15 @@ public sealed record PowerPc(PowerAction Action) : ControlMessage;
 
 /// <summary>The agent PC's answer to a <see cref="PowerPc"/> on the lock stream: whether Windows took the order.</summary>
 public sealed record PowerState(bool Accepted) : ControlMessage;
+
+/// <summary>
+/// The console PC's order, on the lock stream, to open <paramref name="Address"/> in the signed-in person's default
+/// browser, also behind the lock screen or a broadcast. The agent PC opens only what <see cref="WebAddress.Check"/> accepts.
+/// </summary>
+public sealed record OpenWebsite(string Address) : ControlMessage;
+
+/// <summary>The agent PC's answer to an <see cref="OpenWebsite"/> on the lock stream: whether Windows took the address.</summary>
+public sealed record WebsiteState(bool Opened) : ControlMessage;
 
 /// <summary>
 /// The console PC's first message on the remote stream: from here it sees the agent PC's screen, with nothing shown

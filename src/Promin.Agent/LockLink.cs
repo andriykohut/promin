@@ -9,12 +9,15 @@ namespace Promin.Agent;
 /// The lock stream of one console PC's connection: the console PC's lock and unlock messages are applied to this
 /// PC, and the state is sent back after the first connect, after each message and when the lock changes without a message
 /// (<see cref="ScreenLock.Changed"/>). The lock outlives the stream. The stream also carries the console PC's orders to
-/// shut down or restart (<see cref="PowerPc"/>), each answered with a <see cref="PowerState"/> before the lock state.
+/// shut down or restart (<see cref="PowerPc"/>) and to open a web page (<see cref="OpenWebsite"/>), each answered with a
+/// <see cref="PowerState"/> or <see cref="WebsiteState"/> before the lock state.
 /// </summary>
-/// <param name="mayLock">False when the console PC runs on this PC: it can unlock, never lock, shut down or restart.</param>
+/// <param name="mayLock">False when the console PC runs on this PC: it can unlock and open a page, never lock, shut down or restart.</param>
 /// <param name="power">Asks Windows to shut down or restart; true when Windows took the order. Never throws.</param>
+/// <param name="openWebsite">Opens an address <see cref="WebAddress.Check"/> gave as the signed-in person; true when Windows took it. Never throws.</param>
 /// <param name="log">Gets a line for each refused message, never its text.</param>
-internal sealed class LockLink(ScreenLock screenLock, bool mayLock, Func<PowerAction, bool> power, Action<string> log)
+internal sealed class LockLink(
+    ScreenLock screenLock, bool mayLock, Func<PowerAction, bool> power, Func<string, Task<bool>> openWebsite, Action<string> log)
 {
     /// <summary>Runs until the stream or the connection ends or <paramref name="ct"/> is cancelled. Throws nothing; a failure that is not the end of the stream or connection is logged.</summary>
     public async Task RunAsync(IAgentConnection connection, CancellationToken ct)
@@ -51,7 +54,8 @@ internal sealed class LockLink(ScreenLock screenLock, bool mayLock, Func<PowerAc
                 await stream.SendAsync(new LockState(screenLock.IsLocked), ending.Token).ConfigureAwait(false);
                 if (await Task.WhenAny(received, report).ConfigureAwait(false) == received)
                 {
-                    if (Obey(await received.ConfigureAwait(false)) is { } answer)
+                    // A page being opened holds back lock reports and messages until its helper ends or times out.
+                    if (await ObeyAsync(await received.ConfigureAwait(false)).ConfigureAwait(false) is { } answer)
                     {
                         await stream.SendAsync(answer, ending.Token).ConfigureAwait(false);
                     }
@@ -76,7 +80,7 @@ internal sealed class LockLink(ScreenLock screenLock, bool mayLock, Func<PowerAc
     }
 
     /// <summary>Applies the message; returns the answer to send for it, or null when it has none.</summary>
-    private PowerState? Obey(ControlMessage received)
+    private async Task<ControlMessage?> ObeyAsync(ControlMessage received)
     {
         switch (received)
         {
@@ -106,6 +110,14 @@ internal sealed class LockLink(ScreenLock screenLock, bool mayLock, Func<PowerAc
                 }
 
                 return new PowerState(accepted);
+            case OpenWebsite { Address: var address }:
+                if (WebAddress.Check(address) is not { } page)
+                {
+                    log("An order to open a website that is not an http or https address was refused.");
+                    return new WebsiteState(Opened: false);
+                }
+
+                return new WebsiteState(await openWebsite(page).ConfigureAwait(false));
         }
 
         return null;

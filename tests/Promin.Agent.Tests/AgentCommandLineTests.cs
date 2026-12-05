@@ -99,6 +99,21 @@ public class AgentCommandLineTests
     }
 
     [Fact]
+    public void Website_ParsesTheAddress()
+    {
+        var command = AgentCommandLine.Parse(["--website", "https://forms.gle/abc"]);
+
+        Assert.Equal(AgentMode.Website, command.Mode);
+        Assert.Equal("https://forms.gle/abc", command.Address);
+    }
+
+    [Theory]
+    [InlineData("--website")]
+    [InlineData("--website", "https://a.example", "https://b.example")]
+    public void Website_TakesExactlyOneAddress(params string[] args) =>
+        Assert.Equal(AgentMode.Invalid, AgentCommandLine.Parse(args).Mode);
+
+    [Fact]
     public void HelperCheck_Parses()
     {
         Assert.Equal(AgentMode.HelperCheck, AgentCommandLine.Parse(["--helper-check"]).Mode);
