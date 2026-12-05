@@ -113,7 +113,7 @@ internal sealed class LockLink(
             case OpenWebsite { Address: var address }:
                 if (WebAddress.Check(address) is not { } page)
                 {
-                    log("An order to open a website that is not an http or https address was refused.");
+                    log("An order to open a website that is not an http or https address, or is too long, was refused.");
                     return new WebsiteState(Opened: false);
                 }
 

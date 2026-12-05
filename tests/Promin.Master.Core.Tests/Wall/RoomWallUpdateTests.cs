@@ -142,12 +142,14 @@ public sealed class RoomWallUpdateTests : IDisposable
         _downloads.Get = (_, _) => download.Task;
         var (vm, _) = await WallAsync("0.3.0", "0.4.0", 1, 2, 3);
         Assert.True(vm.CanStart);
+        Assert.True(vm.CanOpenWebsite);
 
         var running = vm.UpdateAsync();
 
         Assert.False(vm.CanStart);
         Assert.False(vm.CanLock);
         Assert.False(vm.CanPower);
+        Assert.False(vm.CanOpenWebsite);
         Assert.False(vm.CanUpdate);
         Assert.All(vm.Tiles, t => Assert.False(t.CanControl));
         download.SetResult(null);
