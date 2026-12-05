@@ -687,6 +687,42 @@
     <value>{count} PCs did not restart</value>
     <comment>count is 2 or more.</comment>
   </data>
+  <data name="Send_Button" xml:space="preserve">
+    <value>Send</value>
+    <comment>The bar's button that opens the Files… and Website… menu.</comment>
+  </data>
+  <data name="Send_FilesMenu" xml:space="preserve">
+    <value>Files…</value>
+  </data>
+  <data name="Send_WebsiteMenu" xml:space="preserve">
+    <value>Website…</value>
+  </data>
+  <data name="Website_PanelTitle" xml:space="preserve">
+    <value>{count, plural, one {Open a website on 1 PC} other {Open a website on {count} PCs}}</value>
+  </data>
+  <data name="Website_Address" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="Website_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Website_NotAnAddress" xml:space="preserve">
+    <value>That’s not a web address.</value>
+  </data>
+  <data name="Website_OfflineOne" xml:space="preserve">
+    <value>{name} is offline and won’t open it.</value>
+  </data>
+  <data name="Website_OfflineMany" xml:space="preserve">
+    <value>{count} PCs are offline and won’t open it.</value>
+    <comment>count is 2 or more.</comment>
+  </data>
+  <data name="Website_DidNotOpenOne" xml:space="preserve">
+    <value>{name} did not open the website</value>
+  </data>
+  <data name="Website_DidNotOpenMany" xml:space="preserve">
+    <value>{count} PCs did not open the website</value>
+    <comment>count is 2 or more.</comment>
+  </data>
   <data name="Update_Button" xml:space="preserve">
     <value>Update</value>
   </data>

@@ -12,7 +12,7 @@ internal static class Program
     {
         var command = AgentCommandLine.Parse(args);
 
-        if (command.Mode is AgentMode.Received or AgentMode.HelperCheck)
+        if (command.Mode is AgentMode.Received or AgentMode.Website or AgentMode.HelperCheck)
         {
             return RunHelper(command);
         }
@@ -63,6 +63,11 @@ internal static class Program
                 return identity.IsSystem ? HelperRunsAsSystem : ExitCodes.Success;
             }
 
+            if (command.Mode == AgentMode.Website)
+            {
+                return ShellOpen(command.Address!) ? ExitCodes.Success : ExitCodes.Unexpected;
+            }
+
             ReceivedCommand.Run(
                 command.ReceivedCount, command.ProminFolder!, command.OpenPaths!,
                 DangerousTypes.IsDangerous, ShellOpen, ReceivedNotice.Show);
@@ -74,7 +79,7 @@ internal static class Program
         }
     }
 
-    /// <summary>Opens a file with its default app, or a folder in Explorer; false when Windows could not.</summary>
+    /// <summary>Opens a file with its default app, a folder in Explorer, or a web address in the default browser; false when Windows could not.</summary>
     private static bool ShellOpen(string path)
     {
         try

@@ -23,6 +23,7 @@ public sealed class RoomConnectionsTests
         public List<string> Locks { get; } = [];
         public int Unlocks { get; private set; }
         public List<PowerAction> Powers { get; } = [];
+        public List<string> Websites { get; } = [];
         public IControlSession? Session { get; init; }
         public bool RefuseControl { get; init; }
 
@@ -38,6 +39,8 @@ public sealed class RoomConnectionsTests
         public void SendReport(bool locked) => _states.Writer.TryWrite(new LockState(locked));
 
         public void SendPowerAnswer(bool accepted) => _states.Writer.TryWrite(new PowerState(accepted));
+
+        public void SendWebsiteAnswer(bool opened) => _states.Writer.TryWrite(new WebsiteState(opened));
 
         public void EndLockStream() => _states.Writer.TryComplete();
 
@@ -79,6 +82,16 @@ public sealed class RoomConnectionsTests
             return Task.CompletedTask;
         }
 
+        public Task SendOpenWebsiteAsync(string address, CancellationToken ct)
+        {
+            lock (Websites)
+            {
+                Websites.Add(address);
+            }
+
+            return Task.CompletedTask;
+        }
+
         public Task<IControlSession> StartViewingAsync(CancellationToken ct) =>
             RefuseControl ? throw new ControlRefusedException() : Task.FromResult(Session!);
 
@@ -112,6 +125,7 @@ public sealed class RoomConnectionsTests
     private readonly List<(string Id, byte[] Picture)> _pictures = [];
     private readonly List<(string Id, bool Locked)> _lockReports = [];
     private readonly List<(string Id, bool Accepted)> _powerAnswers = [];
+    private readonly List<(string Id, bool Opened)> _websiteAnswers = [];
     private readonly List<(string Id, ReleaseVersion Version)> _versions = [];
     private Func<RoomMember, Task<FakeConnection>> _answer = _ => Task.FromResult(new FakeConnection());
 
@@ -155,6 +169,13 @@ public sealed class RoomConnectionsTests
             lock (_powerAnswers)
             {
                 _powerAnswers.Add((id, accepted));
+            }
+        };
+        connections.WebsiteAnswered += (id, opened) =>
+        {
+            lock (_websiteAnswers)
+            {
+                _websiteAnswers.Add((id, opened));
             }
         };
         connections.VersionReported += (id, version) =>
@@ -415,6 +436,37 @@ public sealed class RoomConnectionsTests
         connections.Power("device-01", PowerAction.ShutDown);
 
         Assert.Empty(_dials);
+    }
+
+    [Fact]
+    public async Task AWebsiteAnswer_IsRaisedWithThePcsId_BetweenLockReports()
+    {
+        var connection = new FakeConnection();
+        _answer = _ => Task.FromResult(connection);
+        await using var connections = Build();
+        connections.Want(Pc());
+
+        connection.SendReport(true);
+        connection.SendWebsiteAnswer(false);
+        connection.SendReport(true);
+
+        await Eventually(() => _lockReports.Count == 2 && _websiteAnswers.Count == 1, "two lock reports and a website answer");
+        Assert.Equal([("device-01", false)], _websiteAnswers);
+    }
+
+    [Fact]
+    public async Task OpenWebsite_GoesToThePcsConnection()
+    {
+        var connection = new FakeConnection();
+        _answer = _ => Task.FromResult(connection);
+        await using var connections = Build();
+        connections.Want(Pc());
+        await connections.GetAsync(Pc(), CancellationToken.None);
+
+        connections.OpenWebsite("device-01", "https://forms.gle/abc");
+
+        await Eventually(() => connection.Websites.Count == 1, "the order sent");
+        Assert.Equal(["https://forms.gle/abc"], connection.Websites);
     }
 
     [Fact]

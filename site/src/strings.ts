@@ -17,7 +17,7 @@ const en = {
     title: 'The whole room, from your PC.',
     more: 'More about each feature',
     screenshotAlt:
-      'The Promin console: a tile for each PC in the room, with Lock, Send files and Start broadcast along the bottom.',
+      'The Promin console: a tile for each PC in the room, with Lock, Send and Start broadcast along the bottom.',
     items: [
       {
         id: 'broadcast',
@@ -39,7 +39,7 @@ const en = {
         details: [
           'The pictures keep coming during a broadcast too.',
           'Each tile says whether its PC is ready, receiving, reconnecting, locked or offline.',
-          'Tick PCs on their tiles to pick which ones to lock, send files to, shut down or restart.',
+          'Tick PCs on their tiles to pick which ones to lock, send files or a website to, shut down or restart.',
         ],
       },
       {
@@ -62,6 +62,17 @@ const en = {
           'They go to a Promin folder on the desktop of whoever is signed in.',
           'Tick Open them on each PC when they arrive, and they open in their usual program. Programs are never run.',
           'Each tile shows how far its send has got, and a send that failed can be sent again to just that PC.',
+        ],
+      },
+      {
+        id: 'website',
+        name: 'Open a website',
+        shotAlt: 'The Send button’s website panel, with a quiz address ready to open on 11 PCs.',
+        text: 'Put a quiz, a task or something to read on every ticked PC: paste its address once, and it opens in each PC’s browser.',
+        details: [
+          'Choose Send, then Website…, paste the address and press Open. The panel keeps it for the next time.',
+          'A locked PC opens it behind the lock screen, so it is waiting when you unlock. During a broadcast it opens behind the picture.',
+          'Only web addresses open, never files or programs. If a PC does not open it, the bar says so.',
         ],
       },
       {
@@ -163,7 +174,7 @@ const uk: Strings = {
     title: 'Уся кімната — з вашого ПК.',
     more: 'Докладніше про кожну можливість',
     screenshotAlt:
-      'Консоль Promin: плитка для кожного ПК у кімнаті, а внизу кнопки блокування, надсилання файлів і трансляції.',
+      'Консоль Promin: плитка для кожного ПК у кімнаті, а внизу кнопки блокування, надсилання і трансляції.',
     items: [
       {
         id: 'broadcast',
@@ -185,7 +196,7 @@ const uk: Strings = {
         details: [
           'Картинки оновлюються й під час трансляції.',
           'На кожній плитці видно, чи її ПК готовий, отримує трансляцію, відновлює зв’язок, заблокований чи не в мережі.',
-          'Позначайте ПК на плитках, щоб вибрати, які заблокувати, на які надіслати файли, які вимкнути чи перезавантажити.',
+          'Позначайте ПК на плитках, щоб вибрати, які заблокувати, на які надіслати файли чи вебсайт, які вимкнути чи перезавантажити.',
         ],
       },
       {
@@ -208,6 +219,17 @@ const uk: Strings = {
           'Вони потрапляють до папки Promin на робочому столі того, хто увійшов у систему.',
           'Позначте «Відкрити на кожному ПК одразу після отримання», і вони відкриються у звичній для них програмі. Програми ніколи не запускаються.',
           'На кожній плитці видно, як просувається надсилання, а невдале можна повторити лише для цього ПК.',
+        ],
+      },
+      {
+        id: 'website',
+        name: 'Відкриття вебсайту',
+        shotAlt: 'Панель вебсайту з кнопки «Надіслати» з адресою тесту, готовою до відкриття на 11 ПК.',
+        text: 'Відкрийте тест, завдання чи щось для читання на кожному позначеному ПК: вставте адресу один раз, і сторінка відкриється в браузері кожного ПК.',
+        details: [
+          'Виберіть «Надіслати», потім «Вебсайт…», вставте адресу й натисніть «Відкрити». Панель запам’ятає її до наступного разу.',
+          'Заблокований ПК відкриває сторінку за екраном блокування, тож після розблокування вона вже буде відкрита. Під час трансляції вона відкривається за картинкою.',
+          'Відкриваються лише вебадреси, ніколи файли чи програми. Якщо на якомусь ПК сторінка не відкриється, консоль про це скаже.',
         ],
       },
       {

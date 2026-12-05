@@ -663,6 +663,39 @@
   <data name="Power_DidNotRestartMany" xml:space="preserve">
     <value>{count} ПК не вдалося перезавантажити</value>
   </data>
+  <data name="Send_Button" xml:space="preserve">
+    <value>Надіслати</value>
+  </data>
+  <data name="Send_FilesMenu" xml:space="preserve">
+    <value>Файли…</value>
+  </data>
+  <data name="Send_WebsiteMenu" xml:space="preserve">
+    <value>Вебсайт…</value>
+  </data>
+  <data name="Website_PanelTitle" xml:space="preserve">
+    <value>Відкрити вебсайт на {count} ПК</value>
+  </data>
+  <data name="Website_Address" xml:space="preserve">
+    <value>Адреса</value>
+  </data>
+  <data name="Website_Open" xml:space="preserve">
+    <value>Відкрити</value>
+  </data>
+  <data name="Website_NotAnAddress" xml:space="preserve">
+    <value>Це не адреса вебсайту.</value>
+  </data>
+  <data name="Website_OfflineOne" xml:space="preserve">
+    <value>{name} не в мережі, тому не відкриє його.</value>
+  </data>
+  <data name="Website_OfflineMany" xml:space="preserve">
+    <value>{count} ПК не в мережі, тому не відкриють його.</value>
+  </data>
+  <data name="Website_DidNotOpenOne" xml:space="preserve">
+    <value>На {name} не вдалося відкрити вебсайт</value>
+  </data>
+  <data name="Website_DidNotOpenMany" xml:space="preserve">
+    <value>На {count} ПК не вдалося відкрити вебсайт</value>
+  </data>
   <data name="Update_Button" xml:space="preserve">
     <value>Оновити</value>
   </data>

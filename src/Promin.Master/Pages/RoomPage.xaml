@@ -414,19 +414,83 @@
                 </StackPanel>
             </Button>
 
-            <!-- One send at a time: the button waits while one runs. -->
-            <Button
+            <!--
+                Send: Files… opens the send window, one send at a time; Website… opens the panel, which is attached
+                rather than the button's own flyout, the menu being that. Each item is greyed on its own.
+            -->
+            <DropDownButton
+                x:Name="SendButton"
                 Grid.Column="3"
                 Padding="24,10"
+                AutomationProperties.Name="{x:Bind core:Strings.Send_Button}"
                 FontSize="15"
                 FontWeight="SemiBold"
-                Click="SendFiles_Click"
-                IsEnabled="{x:Bind CanSendFiles(Sending.IsRunning, ViewModel.IsEmptyRoom, ViewModel.IsUpdating), Mode=OneWay}">
+                IsEnabled="{x:Bind CanSend(Sending.IsRunning, ViewModel.IsEmptyRoom, ViewModel.IsUpdating, ViewModel.CanOpenWebsite), Mode=OneWay}">
+                <FlyoutBase.AttachedFlyout>
+                    <Flyout
+                        x:Name="WebsitePanel"
+                        AutomationProperties.Name="{x:Bind ViewModel.WebsitePanelTitle, Mode=OneWay}"
+                        Opening="WebsitePanel_Opening"
+                        Placement="Top">
+                        <StackPanel Width="330" Spacing="10">
+                            <TextBlock
+                                FontSize="15"
+                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                Text="{x:Bind ViewModel.WebsitePanelTitle, Mode=OneWay}" />
+                            <TextBox
+                                x:Name="WebsiteAddress"
+                                Header="{x:Bind core:Strings.Website_Address}"
+                                InputScope="Url"
+                                KeyDown="WebsiteAddress_KeyDown"
+                                PlaceholderText="https://"
+                                TextChanged="WebsiteAddress_TextChanged" />
+                            <TextBlock
+                                x:Name="WebsiteHint"
+                                AutomationProperties.LiveSetting="Polite"
+                                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                Style="{StaticResource SecondaryTextStyle}"
+                                Text="{x:Bind core:Strings.Website_NotAnAddress}"
+                                TextWrapping="Wrap"
+                                Visibility="Collapsed" />
+                            <TextBlock
+                                Style="{StaticResource SecondaryTextStyle}"
+                                Text="{x:Bind ViewModel.WebsitePanelOfflineLine, Mode=OneWay}"
+                                TextWrapping="Wrap"
+                                Visibility="{x:Bind NotEmpty(ViewModel.WebsitePanelOfflineLine), Mode=OneWay}" />
+                            <Button
+                                Margin="0,4,0,0"
+                                HorizontalAlignment="Right"
+                                Click="OpenWebsite_Click"
+                                Content="{x:Bind core:Strings.Website_Open}"
+                                Style="{StaticResource AccentButtonStyle}" />
+                        </StackPanel>
+                    </Flyout>
+                </FlyoutBase.AttachedFlyout>
                 <StackPanel Orientation="Horizontal" Spacing="9">
                     <FontIcon FontSize="14" Glyph="&#xE8A5;" />
-                    <TextBlock Text="{x:Bind core:Strings.Send_Title}" />
+                    <TextBlock Text="{x:Bind core:Strings.Send_Button}" />
                 </StackPanel>
-            </Button>
+                <DropDownButton.Flyout>
+                    <MenuFlyout Placement="Top">
+                        <MenuFlyoutItem
+                            Click="SendFiles_Click"
+                            IsEnabled="{x:Bind CanSendFiles(Sending.IsRunning, ViewModel.IsEmptyRoom, ViewModel.IsUpdating), Mode=OneWay}"
+                            Text="{x:Bind core:Strings.Send_FilesMenu}">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE8A5;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem
+                            Click="Website_Click"
+                            IsEnabled="{x:Bind ViewModel.CanOpenWebsite, Mode=OneWay}"
+                            Text="{x:Bind core:Strings.Send_WebsiteMenu}">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE774;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                    </MenuFlyout>
+                </DropDownButton.Flyout>
+            </DropDownButton>
             <Button
                 Grid.Column="4"
                 Padding="24,10"

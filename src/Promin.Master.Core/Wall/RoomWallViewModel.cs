@@ -49,6 +49,12 @@ public sealed class RoomWallViewModel : INotifyPropertyChanged
     /// <summary>How long after a Shut down or Restart a PC may take to answer before the bar names it.</summary>
     private static readonly TimeSpan PowerAnswerWait = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// How long after Open a PC may take to answer before the bar names it: more than the agent PC gives its browser to
+    /// start, so a PC that is only slow answers no rather than nothing.
+    /// </summary>
+    private static readonly TimeSpan WebsiteAnswerWait = TimeSpan.FromSeconds(10);
+
     /// <summary>The longest a PC that said yes to a Shut down or Restart reads Offline while it still announces itself.</summary>
     private static readonly TimeSpan GoingDownWait = TimeSpan.FromSeconds(60);
 
@@ -105,6 +111,10 @@ public sealed class RoomWallViewModel : INotifyPropertyChanged
     private List<string> _didNotShutDown = [];
     private List<string> _didNotRestart = [];
 
+    // Each PC a website went to and has not answered, and when to give up waiting; and the PCs that did not open it.
+    private readonly Dictionary<string, DateTimeOffset> _websiteAsked = new(StringComparer.Ordinal);
+    private List<string> _didNotOpen = [];
+
     // Cancelled when the broadcast ends, so a PC still connecting is let go instead of being left waiting for a picture.
     private CancellationTokenSource _rejoins = new();
 
@@ -156,6 +166,9 @@ public sealed class RoomWallViewModel : INotifyPropertyChanged
     private double _updateProgress;
     private string _shutDownMenuText = string.Empty;
     private string _restartMenuText = string.Empty;
+    private bool _canOpenWebsite;
+    private string _websitePanelTitle = string.Empty;
+    private string _websitePanelOfflineLine = string.Empty;
 
     public RoomWallViewModel(
         IRoomStore store,
@@ -308,6 +321,15 @@ public sealed class RoomWallViewModel : INotifyPropertyChanged
     /// <summary>The confirmation's warning that unsaved work on the ticked online PCs will be lost.</summary>
     public string PowerConfirmText => WallText.PowerConfirmText(TickedOnline().Count);
 
+    /// <summary>Whether Website… is enabled: with a ticked PC online, on air too, and no update running.</summary>
+    public bool CanOpenWebsite => _canOpenWebsite;
+
+    /// <summary>The website panel's title, counting the ticked online PCs.</summary>
+    public string WebsitePanelTitle => _websitePanelTitle;
+
+    /// <summary>Says the offline PCs that kept their tick will not open the page; empty when none did.</summary>
+    public string WebsitePanelOfflineLine => _websitePanelOfflineLine;
+
     public WallMessage? Message => _message;
 
     // The bar binds these, never Message itself: a binding through a null object is never re-evaluated.
@@ -356,6 +378,7 @@ public sealed class RoomWallViewModel : INotifyPropertyChanged
             _connections.Ended += OnEndedAnyThread;
             _connections.LockReported += OnLockReportedAnyThread;
             _connections.PowerAnswered += OnPowerAnsweredAnyThread;
+            _connections.WebsiteAnswered += OnWebsiteAnsweredAnyThread;
             if (_update is not null)
             {
                 _update.Changed += Refresh;
@@ -523,6 +546,39 @@ public sealed class RoomWallViewModel : INotifyPropertyChanged
         }
 
         Refresh();
+    }
+
+    /// <summary>
+    /// Orders the ticked online PCs to open <paramref name="typed"/> as <see cref="WebAddress.FromTyped"/> reads it, on air
+    /// and on locked PCs too. Returns false, sending nothing, when that is not a web address; true otherwise, even when
+    /// <see cref="CanOpenWebsite"/> is false and nothing goes. A PC that says no, or has not answered 10 s later, is named
+    /// in the bar until the next website.
+    /// </summary>
+    public bool OpenWebsite(string typed)
+    {
+        ArgumentNullException.ThrowIfNull(typed);
+        if (WebAddress.FromTyped(typed) is not { } address)
+        {
+            return false;
+        }
+
+        var targets = TickedOnline();
+        if (!_canOpenWebsite || targets.Count == 0)
+        {
+            return true;
+        }
+
+        _controlLine = string.Empty;
+        _didNotOpen = [];
+        var deadline = _now() + WebsiteAnswerWait;
+        foreach (var target in targets)
+        {
+            _websiteAsked[target.DeviceId] = deadline;
+            _connections.OpenWebsite(target.DeviceId, address);
+        }
+
+        Refresh();
+        return true;
     }
 
     /// <summary>
@@ -938,6 +994,8 @@ public sealed class RoomWallViewModel : INotifyPropertyChanged
 
     private void OnPowerAnsweredAnyThread(string deviceId, bool accepted) => _runOnUiThread(() => OnPowerAnswered(deviceId, accepted));
 
+    private void OnWebsiteAnsweredAnyThread(string deviceId, bool opened) => _runOnUiThread(() => OnWebsiteAnswered(deviceId, opened));
+
     private void OnPictureAnyThread(string deviceId, byte[] picture) => _runOnUiThread(() => OnPicture(deviceId, picture));
 
     private void OnEndedAnyThread(string deviceId) => _runOnUiThread(() => OnEnded(deviceId));
@@ -978,6 +1036,27 @@ public sealed class RoomWallViewModel : INotifyPropertyChanged
         else if (asked)
         {
             (ask.Action == PowerAction.Restart ? _didNotRestart : _didNotShutDown).Add(tile.Name);
+        }
+
+        Refresh();
+    }
+
+    /// <summary>A no in time names the PC; a yes, even a late one, takes its name off the bar.</summary>
+    private void OnWebsiteAnswered(string deviceId, bool opened)
+    {
+        var asked = _websiteAsked.Remove(deviceId);
+        if (Tiles.FirstOrDefault(t => t.DeviceId == deviceId) is not { } tile)
+        {
+            return;
+        }
+
+        if (opened)
+        {
+            _didNotOpen.Remove(tile.Name);
+        }
+        else if (asked)
+        {
+            _didNotOpen.Add(tile.Name);
         }
 
         Refresh();
@@ -1353,6 +1432,7 @@ public sealed class RoomWallViewModel : INotifyPropertyChanged
 
             ResolveLockAsk(tile, now);
             ResolvePowerAsk(tile, now);
+            ResolveWebsiteAsk(tile, now);
 
             tile.StatusText = WallText.Status(state, tile.FramesDropped);
             tile.DetailSentence = WallText.DetailSentence(state, tile.SendDetail);
@@ -1415,7 +1495,7 @@ public sealed class RoomWallViewModel : INotifyPropertyChanged
         Set(ref _barLine1, empty ? WallText.EmptyRoomLine1 : _onAir ? WallText.OnAirLine1 : WallText.SelectedLine(selectedAndOnline, Tiles.Count), nameof(BarLine1));
         Set(ref _barLine2, empty
             ? WallText.EmptyRoomLine2
-            : _onAir ? WallText.OnAirLine(receiving, droppingNames, reconnectingNames) : OffAirLine2(offlineNames), nameof(BarLine2));
+            : _onAir ? OnAirLine2(receiving, droppingNames, reconnectingNames) : OffAirLine2(offlineNames), nameof(BarLine2));
         Set(ref _elapsedText, _onAir ? WallText.Elapsed(now - _startedAt) : string.Empty, nameof(ElapsedText));
         Set(ref _canStart, selectable && !updating && !_roomUnreadable && selectedAndOnline > 0 && _controlledId is null, nameof(CanStart));
         Set(ref _canChooseQuality, selectable && hardware, nameof(CanChooseQuality));
@@ -1430,6 +1510,9 @@ public sealed class RoomWallViewModel : INotifyPropertyChanged
         Set(ref _canPower, selectable && !updating && tickedOnline > 0, nameof(CanPower));
         Set(ref _shutDownMenuText, WallText.ShutDownMenu(tickedOnline), nameof(ShutDownMenuText));
         Set(ref _restartMenuText, WallText.RestartMenu(tickedOnline), nameof(RestartMenuText));
+        Set(ref _canOpenWebsite, !_starting && !updating && tickedOnline > 0, nameof(CanOpenWebsite));
+        Set(ref _websitePanelTitle, WallText.WebsitePanelTitle(tickedOnline), nameof(WebsitePanelTitle));
+        Set(ref _websitePanelOfflineLine, WallText.WebsiteOfflineLine(tickedOfflineNames), nameof(WebsitePanelOfflineLine));
         Set(ref _onAirShown, _onAir, nameof(IsOnAir));
 
         // The update's line comes before "No PCs can be reached": a console away from the room can still update itself.
@@ -1503,6 +1586,23 @@ public sealed class RoomWallViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>Past its deadline, names a PC that has not answered a website in the bar.</summary>
+    private void ResolveWebsiteAsk(PcTile tile, DateTimeOffset now)
+    {
+        if (_websiteAsked.TryGetValue(tile.DeviceId, out var deadline) && now >= deadline)
+        {
+            _websiteAsked.Remove(tile.DeviceId);
+            _didNotOpen.Add(tile.Name);
+        }
+    }
+
+    private string OnAirLine2(int receiving, IReadOnlyList<string> droppingNames, IReadOnlyList<string> reconnectingNames) =>
+        string.Join(' ', new[]
+        {
+            WallText.OnAirLine(receiving, droppingNames, reconnectingNames),
+            WallText.DidNotOpenLine(_didNotOpen),
+        }.Where(l => l.Length > 0));
+
     private string OffAirLine2(IReadOnlyList<string> offlineNames)
     {
         if (_controlLine.Length > 0)
@@ -1516,6 +1616,7 @@ public sealed class RoomWallViewModel : INotifyPropertyChanged
             WallText.DidNotUnlockLine(_didNotUnlock),
             WallText.DidNotShutDownLine(_didNotShutDown),
             WallText.DidNotRestartLine(_didNotRestart),
+            WallText.DidNotOpenLine(_didNotOpen),
         }.Where(l => l.Length > 0));
         return failed.Length > 0 ? failed : WallText.OfflineLine(offlineNames);
     }

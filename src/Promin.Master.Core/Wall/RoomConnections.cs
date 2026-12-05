@@ -14,7 +14,7 @@ public interface IPcConnection : IAsyncDisposable
     ValueTask<byte[]> ReceivePictureAsync(CancellationToken ct);
 
     /// <summary>
-    /// The next <see cref="LockState"/> or <see cref="PowerState"/> the PC sends on the lock stream. Opens the lock stream on
+    /// The next <see cref="LockState"/>, <see cref="PowerState"/> or <see cref="WebsiteState"/> the PC sends on the lock stream. Opens the lock stream on
     /// first use. Throws once the stream or the connection has ended.
     /// </summary>
     Task<ControlMessage> ReceiveLockStreamAsync(CancellationToken ct);
@@ -27,6 +27,9 @@ public interface IPcConnection : IAsyncDisposable
 
     /// <summary>Orders the PC to shut down or restart. Opens the lock stream on first use.</summary>
     Task SendPowerAsync(PowerAction action, CancellationToken ct);
+
+    /// <summary>Orders the PC to open <paramref name="address"/> in its browser. Opens the lock stream on first use.</summary>
+    Task SendOpenWebsiteAsync(string address, CancellationToken ct);
 
     /// <summary>
     /// Opens a remote stream and starts viewing the PC; <see cref="TakeControl"/> on the session asks for control. Throws
@@ -60,6 +63,9 @@ public interface IRoomConnections
     /// <summary>Raised on any thread with a PC's id and its answer to <see cref="Power"/>: true when Windows took the order.</summary>
     event Action<string, bool>? PowerAnswered;
 
+    /// <summary>Raised on any thread with a PC's id and its answer to <see cref="OpenWebsite"/>: true when Windows took the address.</summary>
+    event Action<string, bool>? WebsiteAnswered;
+
     /// <summary>Raised on any thread with a PC's id and the version its agent reported, once per connection, right after it connected.</summary>
     event Action<string, ReleaseVersion>? VersionReported;
 
@@ -77,6 +83,9 @@ public interface IRoomConnections
 
     /// <summary>Orders the PC to shut down or restart. Does nothing when the PC has no open connection, and never throws; the answer is <see cref="PowerAnswered"/>.</summary>
     void Power(string deviceId, PowerAction action);
+
+    /// <summary>Orders the PC to open a web address in its browser. Does nothing when the PC has no open connection, and never throws; the answer is <see cref="WebsiteAnswered"/>.</summary>
+    void OpenWebsite(string deviceId, string address);
 
     /// <summary>Starts viewing the PC. Null when the PC has no open connection, refuses, or does not answer; never throws.</summary>
     Task<IControlSession?> StartViewingAsync(string deviceId);
@@ -127,6 +136,8 @@ public sealed class RoomConnections<TConnection> : IRoomConnections, IAsyncDispo
     public event Action<string, bool>? LockReported;
 
     public event Action<string, bool>? PowerAnswered;
+
+    public event Action<string, bool>? WebsiteAnswered;
 
     public event Action<string, ReleaseVersion>? VersionReported;
 
@@ -207,6 +218,9 @@ public sealed class RoomConnections<TConnection> : IRoomConnections, IAsyncDispo
 
     public void Power(string deviceId, PowerAction action) =>
         _ = SendAsync(deviceId, (connection, ct) => connection.SendPowerAsync(action, ct));
+
+    public void OpenWebsite(string deviceId, string address) =>
+        _ = SendAsync(deviceId, (connection, ct) => connection.SendOpenWebsiteAsync(address, ct));
 
     public async Task<IControlSession?> StartViewingAsync(string deviceId)
     {
@@ -361,6 +375,9 @@ public sealed class RoomConnections<TConnection> : IRoomConnections, IAsyncDispo
                         break;
                     case PowerState { Accepted: var accepted }:
                         PowerAnswered?.Invoke(deviceId, accepted);
+                        break;
+                    case WebsiteState { Opened: var opened }:
+                        WebsiteAnswered?.Invoke(deviceId, opened);
                         break;
                 }
             }

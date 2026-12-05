@@ -220,4 +220,24 @@ public class QuicAgentConnectionTests
         Assert.IsType<UnlockPc>(await lockStream.ReceiveAsync(ct).WaitAsync(TimeSpan.FromSeconds(5), ct));
         await rig.Connection.DisposeAsync();
     }
+
+    [Fact]
+    public async Task AWebsiteOrder_ReachesTheAgent_AndItsAnswerReachesTheConsoleBetweenLockReports()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var rig = new Rig();
+        await rig.ConnectAsync(ct);
+        await using var console = new QuicPcConnection(rig.ConsoleChannel);
+        await console.SendOpenWebsiteAsync("https://forms.gle/abc", ct);
+        var lockStream = await rig.Connection.AcceptLockStreamAsync(ct);
+        Assert.Equal(new OpenWebsite("https://forms.gle/abc"), await lockStream.ReceiveAsync(ct));
+
+        await lockStream.SendAsync(new LockState(Locked: true), ct);
+        await lockStream.SendAsync(new WebsiteState(Opened: true), ct);
+        await lockStream.SendAsync(new LockState(Locked: true), ct);
+
+        Assert.Equal(new LockState(Locked: true), await console.ReceiveLockStreamAsync(ct));
+        Assert.Equal(new WebsiteState(Opened: true), await console.ReceiveLockStreamAsync(ct));
+        Assert.Equal(new LockState(Locked: true), await console.ReceiveLockStreamAsync(ct));
+    }
 }

@@ -17,6 +17,8 @@ public sealed class FakeRoomConnections : IRoomConnections
 
     public event Action<string, bool>? PowerAnswered;
 
+    public event Action<string, bool>? WebsiteAnswered;
+
     public event Action<string, ReleaseVersion>? VersionReported;
 
     public List<(string Id, UpdateFile File)> UpdatesSent { get; } = [];
@@ -33,6 +35,8 @@ public sealed class FakeRoomConnections : IRoomConnections
     public List<string> UnlocksSent { get; } = [];
 
     public List<(string Id, PowerAction Action)> PowersSent { get; } = [];
+
+    public List<(string Id, string Address)> WebsitesSent { get; } = [];
 
     public List<string> SessionStarts { get; } = [];
 
@@ -65,6 +69,8 @@ public sealed class FakeRoomConnections : IRoomConnections
 
     public void Power(string deviceId, PowerAction action) => PowersSent.Add((deviceId, action));
 
+    public void OpenWebsite(string deviceId, string address) => WebsitesSent.Add((deviceId, address));
+
     public Task<IControlSession?> StartViewingAsync(string deviceId)
     {
         SessionStarts.Add(deviceId);
@@ -83,6 +89,8 @@ public sealed class FakeRoomConnections : IRoomConnections
     public void RaiseLock(string deviceId, bool locked) => LockReported?.Invoke(deviceId, locked);
 
     public void RaisePower(string deviceId, bool accepted) => PowerAnswered?.Invoke(deviceId, accepted);
+
+    public void RaiseWebsite(string deviceId, bool opened) => WebsiteAnswered?.Invoke(deviceId, opened);
 
     private TaskCompletionSource DropSource(string deviceId)
     {

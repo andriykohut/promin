@@ -77,6 +77,13 @@ public static class WallText
 
     public static string DidNotRestartLine(IReadOnlyList<string> names) => NamesLine(names, Strings.Power_DidNotRestartOne, Strings.Power_DidNotRestartMany);
 
+    public static string WebsitePanelTitle(int count) => Phrase.Format(Strings.Website_PanelTitle, ("count", count));
+
+    /// <summary>Says the offline PCs will not open the page: the name for one, the count for several; empty for none.</summary>
+    public static string WebsiteOfflineLine(IReadOnlyList<string> names) => NamesLine(names, Strings.Website_OfflineOne, Strings.Website_OfflineMany);
+
+    public static string DidNotOpenLine(IReadOnlyList<string> names) => NamesLine(names, Strings.Website_DidNotOpenOne, Strings.Website_DidNotOpenMany);
+
     public static string CouldNotControlLine(string name) => Phrase.Format(Strings.Control_CouldNotStart, ("name", name));
 
     public static string ControlLostLine(string name) => Phrase.Format(Strings.Control_Lost, ("name", name));

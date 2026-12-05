@@ -90,6 +90,13 @@ public class ControlMessageCodecTests
     }
 
     [Fact]
+    public void EncodeThenDecode_RoundTripsTheWebsiteMessages()
+    {
+        Assert.Equal("https://forms.gle/abc", Assert.IsType<OpenWebsite>(RoundTrip(new OpenWebsite("https://forms.gle/abc"))).Address);
+        Assert.True(Assert.IsType<WebsiteState>(RoundTrip(new WebsiteState(Opened: true))).Opened);
+    }
+
+    [Fact]
     public void EncodeThenDecode_RoundTripsTheControlMessages()
     {
         Assert.IsType<StartViewing>(RoundTrip(new StartViewing()));

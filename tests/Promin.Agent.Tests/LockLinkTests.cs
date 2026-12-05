@@ -39,7 +39,7 @@ public class LockLinkTests
         private readonly List<string> _calls = [];
         private readonly List<string> _log = [];
 
-        public Rig(bool mayLock = true, bool locked = false, Action? onShow = null, bool powerAnswer = true)
+        public Rig(bool mayLock = true, bool locked = false, Action? onShow = null, bool powerAnswer = true, bool websiteAnswer = true)
         {
             Window = new FakeScreen(_calls) { OnShow = onShow };
             Screen = new ScreenLock(new LockFile(Path.Combine(_dir.Path, "lock"), _log.Add), Window, new FakeInput(_calls), new LockLog(_log.Add));
@@ -54,7 +54,13 @@ public class LockLinkTests
                 return powerAnswer;
             }
 
-            Running = new LockLink(Screen, mayLock, Power, _log.Add).RunAsync(new FakeConnection(Channel), _stop.Token);
+            Task<bool> OpenWebsite(string address)
+            {
+                Websites.Add(address);
+                return Task.FromResult(websiteAnswer);
+            }
+
+            Running = new LockLink(Screen, mayLock, Power, OpenWebsite, _log.Add).RunAsync(new FakeConnection(Channel), _stop.Token);
         }
 
         public FakeChannel Channel { get; } = new();
@@ -62,6 +68,7 @@ public class LockLinkTests
         public ScreenLock Screen { get; }
         public Task Running { get; }
         public List<PowerAction> Powers { get; } = [];
+        public List<string> Websites { get; } = [];
         public IReadOnlyList<string> Calls => _calls;
         public IReadOnlyList<string> Log => _log;
 
@@ -69,12 +76,16 @@ public class LockLinkTests
             Assert.IsType<LockState>(await Channel.ToConsole.Reader.ReadAsync(_stop.Token));
 
         /// <summary>Reads the opening state, sends the order, and returns the answer that follows it.</summary>
-        public async Task<PowerState> SendPowerAsync(PowerPc order)
+        public async Task<TAnswer> SendOrderAsync<TAnswer>(ControlMessage order)
         {
             await NextStateAsync();
             await Channel.FromConsole.Writer.WriteAsync(order);
-            return Assert.IsType<PowerState>(await Channel.ToConsole.Reader.ReadAsync(_stop.Token));
+            return Assert.IsType<TAnswer>(await Channel.ToConsole.Reader.ReadAsync(_stop.Token));
         }
+
+        public Task<PowerState> SendPowerAsync(PowerPc order) => SendOrderAsync<PowerState>(order);
+
+        public Task<WebsiteState> SendWebsiteAsync(string address) => SendOrderAsync<WebsiteState>(new OpenWebsite(address));
 
         public async Task<LockState> SendAsync(ControlMessage message)
         {
@@ -204,6 +215,63 @@ public class LockLinkTests
         await rig.SendPowerAsync(new PowerPc(PowerAction.Restart));
 
         Assert.True((await rig.NextStateAsync()).Locked);
+    }
+
+    [Fact]
+    public async Task OpenWebsite_OpensTheAddress_AndAnswersYes()
+    {
+        using var rig = new Rig();
+
+        Assert.True((await rig.SendWebsiteAsync("https://forms.gle/abc")).Opened);
+        Assert.Equal(["https://forms.gle/abc"], rig.Websites);
+    }
+
+    [Fact]
+    public async Task OpenWebsite_WhenWindowsCannot_AnswersNo()
+    {
+        using var rig = new Rig(websiteAnswer: false);
+
+        Assert.False((await rig.SendWebsiteAsync("https://forms.gle/abc")).Opened);
+    }
+
+    [Theory]
+    [InlineData("file:///C:/Windows/System32/cmd.exe")]
+    [InlineData("ms-settings:display")]
+    [InlineData("forms.gle/abc")]
+    public async Task OpenWebsite_ThatIsNotAWebAddress_IsRefused_AndNothingOpens(string address)
+    {
+        using var rig = new Rig();
+
+        Assert.False((await rig.SendWebsiteAsync(address)).Opened);
+        Assert.Empty(rig.Websites);
+        Assert.Contains(rig.Log, line => line.Contains("refused"));
+    }
+
+    [Fact]
+    public async Task OpenWebsite_OpensTheEscapedAddress()
+    {
+        using var rig = new Rig();
+
+        await rig.SendWebsiteAsync("https://example.com/a b");
+
+        Assert.Equal(["https://example.com/a%20b"], rig.Websites);
+    }
+
+    [Fact]
+    public async Task OpenWebsite_OnALockedPc_Opens_AndTheLockStays()
+    {
+        using var rig = new Rig(locked: true);
+
+        Assert.True((await rig.SendWebsiteAsync("https://forms.gle/abc")).Opened);
+        Assert.True((await rig.NextStateAsync()).Locked);
+    }
+
+    [Fact]
+    public async Task OpenWebsite_FromTheConsoleOnThisPc_Opens()
+    {
+        using var rig = new Rig(mayLock: false);
+
+        Assert.True((await rig.SendWebsiteAsync("https://forms.gle/abc")).Opened);
     }
 
     [Fact]

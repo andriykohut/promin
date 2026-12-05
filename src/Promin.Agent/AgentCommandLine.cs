@@ -23,6 +23,9 @@ internal enum AgentMode
     /// <summary>Run as the signed-in person: open the files just received, or show a notification when none opened.</summary>
     Received,
 
+    /// <summary>Run as the signed-in person: open a web address in their default browser.</summary>
+    Website,
+
     /// <summary>Exit 0 when this process does not run as SYSTEM, 2 when it does: proves a helper started for a person runs as that person.</summary>
     HelperCheck,
 
@@ -37,13 +40,14 @@ internal enum AgentMode
 /// <param name="ReceivedCount">For <see cref="AgentMode.Received"/>, how many items arrived at the top level, files and folders alike.</param>
 /// <param name="ProminFolder">For <see cref="AgentMode.Received"/>, the Promin folder they arrived in.</param>
 /// <param name="OpenPaths">For <see cref="AgentMode.Received"/>, what to open; empty when nothing should be.</param>
+/// <param name="Address">For <see cref="AgentMode.Website"/>, the address to open, already checked by the agent.</param>
 internal sealed record AgentCommandLine(
     AgentMode Mode, bool Windowed = false, string? RoomCode = null, string? Problem = null,
-    int ReceivedCount = 0, string? ProminFolder = null, IReadOnlyList<string>? OpenPaths = null)
+    int ReceivedCount = 0, string? ProminFolder = null, IReadOnlyList<string>? OpenPaths = null, string? Address = null)
 {
     public const string Usage =
         "Promin.Agent.exe [--windowed] | --set-room-code <6 digits> | --reset-pairing | --install | --uninstall | " +
-        "--received <count> <Promin folder> [<path to open>...] | --helper-check";
+        "--received <count> <Promin folder> [<path to open>...] | --website <address> | --helper-check";
 
     public static AgentCommandLine Parse(IReadOnlyList<string> args)
     {
@@ -87,6 +91,13 @@ internal sealed record AgentCommandLine(
             return args.Count >= 3 && int.TryParse(args[1], out var count) && count >= 1
                 ? new AgentCommandLine(AgentMode.Received, ReceivedCount: count, ProminFolder: args[2], OpenPaths: args.Skip(3).ToList())
                 : Invalid("--received takes a count of one or more, the Promin folder, then the paths to open.");
+        }
+
+        if (Is(args[0], "--website"))
+        {
+            return args.Count == 2
+                ? new AgentCommandLine(AgentMode.Website, Address: args[1])
+                : Invalid("--website takes exactly one argument, the address.");
         }
 
         if (Is(args[0], "--set-room-code"))
