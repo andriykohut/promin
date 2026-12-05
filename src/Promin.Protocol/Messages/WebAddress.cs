@@ -16,7 +16,9 @@ public static class WebAddress
     public static string? FromTyped(string typed)
     {
         var address = typed.Trim();
-        return Check(address.Contains("://", StringComparison.Ordinal) ? address : "https://" + address);
+        var schemeEnd = address.IndexOf("://", StringComparison.Ordinal);
+        var namesScheme = schemeEnd > 0 && Uri.CheckSchemeName(address[..schemeEnd]);
+        return Check(namesScheme ? address : "https://" + address);
     }
 
     /// <summary>

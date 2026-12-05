@@ -10,6 +10,7 @@ public class WebAddressTests
     [InlineData("http://example.com", "http://example.com/")]
     [InlineData("HTTPS://Example.com/Quiz", "https://example.com/Quiz")]
     [InlineData("localhost:8080/task", "https://localhost:8080/task")]
+    [InlineData("example.com/go?next=https://other.example/", "https://example.com/go?next=https://other.example/")]
     public void FromTyped_GivesTheAddressAPcOpens(string typed, string expected) =>
         Assert.Equal(expected, WebAddress.FromTyped(typed));
 
