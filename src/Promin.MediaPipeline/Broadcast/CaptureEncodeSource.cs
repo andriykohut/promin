@@ -25,6 +25,10 @@ namespace Promin.MediaPipeline.Broadcast;
 /// that tick; the next picture out is a keyframe.
 /// </para>
 /// <para>
+/// From construction until <see cref="Dispose"/>, the whole process's sleeps and timers wake to the millisecond
+/// (<see cref="TimerPrecision"/>).
+/// </para>
+/// <para>
 /// Every call is made on the session's capture thread, one at a time. <see cref="Dispose"/> may come
 /// from another thread; it waits for a call in progress to finish.
 /// </para>
@@ -65,6 +69,7 @@ public sealed class CaptureEncodeSource : IEncodedFrameSource, IDisposable
         _sharpness = sharpness;
         _newEncoder = newEncoder;
 
+        TimerPrecision.Raise();
         try
         {
             if (!capture.TryGetNextFrame(FirstPictureTimeout, out _lastPicture))
@@ -164,6 +169,7 @@ public sealed class CaptureEncodeSource : IEncodedFrameSource, IDisposable
             }
 
             _disposed = true;
+            TimerPrecision.Release();
             _encoder?.Dispose();
             _capture.Dispose();
         }
