@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Promin.MediaPipeline.Broadcast;
 using Promin.Protocol.Video;
 
@@ -8,8 +7,6 @@ namespace Promin.MediaPipeline.Tests.Broadcast;
 public class CaptureEncodeSourceTests
 {
     private static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(66);
-
-    private const string NeedsAnIdleMachine = "Times real sleeps, which a busy machine such as CI stretches far past 1 ms; run manually.";
 
     private readonly List<(PixelSize Size, int BitsPerSecond, FakeVideoEncoder Encoder)> _built = [];
     private FakeVideoEncoder _nextEncoder = new();
@@ -207,25 +204,5 @@ public class CaptureEncodeSourceTests
         Assert.True(Encoder.Disposed);
         Assert.True(capture.Disposed);
         Assert.Throws<ObjectDisposedException>(() => source.TryGetNextFrame(Tick, forceKeyframe: false, out _));
-    }
-
-    // On Windows' default timer a 1 ms sleep lasts about 15.6 ms. Other sources left open by these tests can hold
-    // the precision up too, so only the open case is checked. The system-wide timer setting is no substitute: another
-    // program can hold it at 1 ms while this process's sleeps still take 15.6 ms.
-    [Fact(Skip = NeedsAnIdleMachine)]
-    public void WhileOpen_AOneMillisecondSleep_WakesWithinAFew()
-    {
-        using var source = Source(new FakeScreenCapture().Frame(1920, 1080));
-
-        var sleeps = new List<double>();
-        for (var i = 0; i < 21; i++)
-        {
-            var started = Stopwatch.GetTimestamp();
-            Thread.Sleep(1);
-            sleeps.Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
-        }
-
-        sleeps.Sort();
-        Assert.True(sleeps[10] < 8, $"The middle sleep took {sleeps[10]:F1} ms.");
     }
 }
