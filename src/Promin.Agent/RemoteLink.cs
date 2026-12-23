@@ -11,7 +11,7 @@ internal sealed record RemoteParts(
     Func<IControlTab> OpenTab,
     Func<IClipboardWatch> OpenClipboard,
     IInputInjector Input,
-    Func<bool> OnDesktop,
+    Func<bool> CanJoinDesktop,
     TimeSpan DesktopPoll);
 
 /// <summary>
@@ -272,14 +272,14 @@ internal sealed class RemoteLink(RemoteParts? parts, ScreenLock? screenLock, IPr
 
     private async Task ReportDesktopAsync(Func<ControlMessage, Task> send, CancellationToken ct)
     {
-        var onDesktop = true;
+        var canJoin = true;
         while (true)
         {
             await Task.Delay(parts!.DesktopPoll, ct).ConfigureAwait(false);
-            if (parts!.OnDesktop() != onDesktop)
+            if (parts!.CanJoinDesktop() != canJoin)
             {
-                onDesktop = !onDesktop;
-                await send(new ControlState(onDesktop ? ControlStatus.Desktop : ControlStatus.ProtectedScreen)).ConfigureAwait(false);
+                canJoin = !canJoin;
+                await send(new ControlState(canJoin ? ControlStatus.Desktop : ControlStatus.ProtectedScreen)).ConfigureAwait(false);
             }
         }
     }

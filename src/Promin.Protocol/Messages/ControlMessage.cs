@@ -185,10 +185,10 @@ public enum ControlStatus
     /// <summary>The agent PC will not be viewed or controlled now.</summary>
     Refused,
 
-    /// <summary>A protected screen (such as the sign-in screen) is showing and cannot be shown or controlled.</summary>
+    /// <summary>Windows is showing a protected screen that the agent cannot join, so it cannot be shown or controlled.</summary>
     ProtectedScreen,
 
-    /// <summary>The normal desktop is showing again.</summary>
+    /// <summary>After <see cref="ProtectedScreen"/>: the screen can be shown and controlled again.</summary>
     Desktop,
 }
 

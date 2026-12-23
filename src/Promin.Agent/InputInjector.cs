@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Promin.MediaPipeline.Capture;
 using Promin.Protocol.Messages;
 using static Promin.Agent.NativeMethods;
 
@@ -32,7 +33,11 @@ internal sealed class InputInjector(Action<Input[]> send) : IInputInjector
     private readonly HashSet<MouseButton> _buttonsDown = [];
 
     public static InputInjector ForThisPc() =>
-        new(inputs => SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<Input>()));
+        new(inputs =>
+        {
+            using var desktop = InputDesktop.Join();
+            SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<Input>());
+        });
 
     public void Move(ushort x, ushort y) =>
         Send(Mouse(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, 0, x, y));

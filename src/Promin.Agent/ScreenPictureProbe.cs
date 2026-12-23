@@ -19,7 +19,7 @@ internal static class ScreenPictureProbe
             {
                 PictureOutcome.Picture => $"Screen pictures work on this PC: the first one is {jpeg.Length / 1024} KB.",
                 PictureOutcome.Unavailable =>
-                    "Screen pictures are not available right now (the PC is locked, or at a sign-in or UAC prompt). They start when it is unlocked.",
+                    "Screen pictures are not available right now (Windows does not let the screen be captured). They start once it does.",
                 _ => $"Screen pictures: the screen gave no picture within {Wait.TotalSeconds:0} seconds.",
             };
         }

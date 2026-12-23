@@ -606,7 +606,7 @@
     <value>Stop controlling</value>
   </data>
   <data name="Control_ProtectedScreen" xml:space="preserve">
-    <value>This PC is showing a protected Windows screen (the lock screen or a permission prompt). Control continues as soon as it closes.</value>
+    <value>This PC’s screen cannot be shown right now. Control continues as soon as it can be.</value>
   </data>
   <data name="Control_Lost" xml:space="preserve">
     <value>Lost the connection to {name}. Control has ended.</value>
@@ -627,7 +627,7 @@
     <value>Stop viewing</value>
   </data>
   <data name="View_ProtectedScreen" xml:space="preserve">
-    <value>This PC is showing a protected Windows screen (the lock screen or a permission prompt). Viewing continues as soon as it closes.</value>
+    <value>This PC’s screen cannot be shown right now. Viewing continues as soon as it can be.</value>
   </data>
   <data name="View_Lost" xml:space="preserve">
     <value>Lost the connection to {name}. Viewing has ended.</value>

@@ -586,7 +586,7 @@
     <value>Завершити керування</value>
   </data>
   <data name="Control_ProtectedScreen" xml:space="preserve">
-    <value>Цей ПК показує захищений екран Windows (блокування або запит дозволу). Керування продовжиться, щойно він закриється.</value>
+    <value>Зараз не вдається показати екран цього ПК. Керування продовжиться, щойно екран з’явиться.</value>
   </data>
   <data name="Control_Lost" xml:space="preserve">
     <value>Зв’язок із {name} втрачено. Керування завершено.</value>
@@ -607,7 +607,7 @@
     <value>Завершити перегляд</value>
   </data>
   <data name="View_ProtectedScreen" xml:space="preserve">
-    <value>Цей ПК показує захищений екран Windows (блокування або запит дозволу). Перегляд продовжиться, щойно він закриється.</value>
+    <value>Зараз не вдається показати екран цього ПК. Перегляд продовжиться, щойно екран з’явиться.</value>
   </data>
   <data name="View_Lost" xml:space="preserve">
     <value>Зв’язок із {name} втрачено. Перегляд завершено.</value>
