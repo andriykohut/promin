@@ -42,7 +42,7 @@ public class RemoteLinkTests
         private readonly CancellationTokenSource _stop = new(TimeSpan.FromSeconds(20));
         private readonly List<string> _log = [];
         private readonly FakeConnection _connection = new();
-        private bool _onDesktop = true;
+        private bool _canJoinDesktop = true;
 
         public Rig(bool mayControl = true, bool withLock = true, bool canHold = true, bool locked = false, bool withParts = true)
         {
@@ -74,7 +74,7 @@ public class RemoteLinkTests
                     return FailClipboardOpen ? throw new InvalidOperationException("no clipboard") : Clipboard;
                 },
                 Injector,
-                () => _onDesktop,
+                () => _canJoinDesktop,
                 TimeSpan.FromMilliseconds(10));
             Link = new RemoteLink(withParts ? parts : null, withLock ? Screen : null, Previews, mayControl, _log.Add);
         }
@@ -94,7 +94,7 @@ public class RemoteLinkTests
         public RemoteLink Link { get; }
         public IReadOnlyList<string> Log => _log;
 
-        public void OnDesktop(bool onDesktop) => _onDesktop = onDesktop;
+        public void CanJoinDesktop(bool canJoin) => _canJoinDesktop = canJoin;
 
         public void Start() => Running = Link.RunAsync(_connection, (_, _) => ValueTask.CompletedTask, _stop.Token);
 
@@ -426,14 +426,14 @@ public class RemoteLinkTests
     }
 
     [Fact]
-    public async Task LeavingTheDesktop_IsReported_AndComingBack_Too()
+    public async Task AScreenTheAgentCannotJoin_IsReported_AndItsReturn_Too()
     {
         using var rig = new Rig();
         var channel = await rig.StartedAsync();
 
-        rig.OnDesktop(false);
+        rig.CanJoinDesktop(false);
         Assert.Equal(ControlStatus.ProtectedScreen, (await rig.NextStateAsync(channel)).Status);
-        rig.OnDesktop(true);
+        rig.CanJoinDesktop(true);
         Assert.Equal(ControlStatus.Desktop, (await rig.NextStateAsync(channel)).Status);
     }
 

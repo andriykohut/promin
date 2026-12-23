@@ -87,7 +87,7 @@ const en = {
           'Copy and paste works for text, up to 10,000 characters at a time.',
           'The PC shows a tab reading “This PC is being controlled remotely”, and its own keyboard and mouse are blocked.',
           "One PC at a time, not during a broadcast, and never the console's own PC. Viewing a locked PC leaves it locked; controlling it unlocks it.",
-          'The Windows lock screen, administrator prompts and the sign-in screen cannot be reached yet.',
+          "It works on the Windows lock screen and administrator prompts too, so you can unlock the PC with its password and approve a prompt. The tab does not show there, and the PC's own keyboard and mouse keep working. The sign-in screen, when nobody is signed in, cannot be reached yet.",
         ],
       },
       {
@@ -244,7 +244,7 @@ const uk: Strings = {
           'Копіювати й вставляти можна текст, до 10 000 символів за раз.',
           'На ПК видно вкладку «Цим ПК керують віддалено», а його власні клавіатура й миша заблоковані.',
           'Лише один ПК за раз, не під час трансляції й ніколи — ПК самої консолі. Перегляд заблокованого ПК лишає його заблокованим, а керування розблоковує.',
-          'Екран блокування Windows, запити адміністратора й екран входу поки недоступні.',
+          'Працює й на екрані блокування Windows та в запитах адміністратора: можна розблокувати ПК його паролем і підтвердити запит. Вкладки там не видно, а власні клавіатура й миша ПК працюють. Екран входу, коли ніхто не ввійшов у систему, поки недоступний.',
         ],
       },
       {

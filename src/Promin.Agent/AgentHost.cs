@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Promin.MediaPipeline.Capture;
 using Promin.MediaPipeline.Pictures;
 using Promin.Protocol;
 using Promin.Protocol.Discovery;
@@ -89,7 +90,7 @@ internal sealed record AgentServices(
             () => new ControlTab(log.Write),
             () => new ClipboardWatch(log.Write),
             InputInjector.ForThisPc(),
-            InputDesktop.IsDefault,
+            InputDesktop.CanJoin,
             TimeSpan.FromMilliseconds(500)),
         Power: windowed ? null : action => WindowsPower.Request(action, log.Write));
 }

@@ -15,7 +15,7 @@ public enum PictureOutcome
     /// <summary>Nothing changed within the timeout.</summary>
     Unchanged,
 
-    /// <summary>The screen cannot be captured right now (locked, a sign-in or UAC prompt, a mode change).</summary>
+    /// <summary>The screen cannot be captured right now (<see cref="DxgiScreenCapture.IsDuplicating"/> is false).</summary>
     Unavailable,
 }
 

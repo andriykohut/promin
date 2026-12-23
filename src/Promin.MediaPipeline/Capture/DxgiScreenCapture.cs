@@ -14,7 +14,7 @@ public sealed class DxgiScreenCapture : IScreenCapture
 {
     private const uint InfiniteWait = 0xFFFFFFFF;
 
-    // How long a call that cannot get a duplication right now (lock screen, UAC) waits before
+    // How long a call that cannot get a duplication right now (see IsDuplicating) waits before
     // reporting "no frame", so a caller looping on a short timeout does not spin.
     private static readonly TimeSpan RetryPause = TimeSpan.FromMilliseconds(100);
 
@@ -72,9 +72,9 @@ public sealed class DxgiScreenCapture : IScreenCapture
     public ID3D11Device Device { get; }
 
     /// <summary>
-    /// False while there is no duplication to read from: the lock screen, a UAC prompt or a sign-in screen is showing,
-    /// or a mode change is in progress. A <see cref="TryGetNextFrame"/> that returned false with this false means the
-    /// screen cannot be captured right now, not that it is still.
+    /// False while there is no duplication to read from: the lock screen, a UAC prompt or a sign-in screen is showing
+    /// and this process does not run as SYSTEM, or a mode change is in progress. A <see cref="TryGetNextFrame"/> that
+    /// returned false with this false means the screen cannot be captured right now, not that it is still.
     /// </summary>
     public bool IsDuplicating => _duplication is not null;
 
@@ -104,6 +104,7 @@ public sealed class DxgiScreenCapture : IScreenCapture
             using (var multithread = Device.QueryInterface<ID3D11Multithread>())
                 multithread.SetMultithreadProtected(true);
 
+            using var desktop = InputDesktop.Join();
             _duplication = DuplicatePrimaryOutput();
         }
         catch
@@ -121,6 +122,7 @@ public sealed class DxgiScreenCapture : IScreenCapture
         ObjectDisposedException.ThrowIf(_disposed, this);
         frame = default;
         ToMilliseconds(timeout); // validates the timeout
+        using var desktop = InputDesktop.Join();
 
         var clock = System.Diagnostics.Stopwatch.StartNew();
         while (true)
@@ -475,8 +477,9 @@ public sealed class DxgiScreenCapture : IScreenCapture
         _haveDesktop = false;
     }
 
-    // Returns false while the duplication cannot be made (lock screen or UAC showing, mode change
-    // in progress); the caller carries on and tries again next call. Anything else is a real error.
+    // Returns false while the duplication cannot be made (a desktop this process may not join, a switch
+    // between desktops or a mode change in progress); the caller carries on and tries again next call.
+    // Anything else is a real error.
     private bool TryRecreateDuplication()
     {
         try

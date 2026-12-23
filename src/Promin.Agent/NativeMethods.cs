@@ -224,9 +224,6 @@ internal static class NativeMethods
     public const uint CF_UNICODETEXT = 13;
     public const uint GMEM_MOVEABLE = 2;
 
-    public const uint DESKTOP_READOBJECTS = 0x0001;
-    public const int UOI_NAME = 2;
-
     public const int STD_OUTPUT_HANDLE = -11;
     public const int ATTACH_PARENT_PROCESS = -1;
 
@@ -399,17 +396,6 @@ internal static class NativeMethods
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern nint GetClipboardData(uint format);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    public static extern nint OpenInputDesktop(uint flags, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint access);
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool CloseDesktop(nint desktop);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool GetUserObjectInformationW(nint handle, int index, nint buffer, uint length, out uint needed);
 
     [DllImport("kernel32.dll")]
     public static extern nint GlobalAlloc(uint flags, nuint bytes);
